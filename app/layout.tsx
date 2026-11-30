@@ -20,7 +20,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://stellar-explorer-tau.vercel.app"),
+  metadataBase: new URL("https://www.astrostellar.xyz"),
   title: "Astrolabe · Stellar Explorer",
   description:
     "A live, human-readable explorer for the Stellar network. Decoded by default, raw on demand.",
