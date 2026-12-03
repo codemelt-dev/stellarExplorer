@@ -6,21 +6,36 @@ import { apiGet, chQuery } from "./client";
 export interface IndexedAsset {
   /** "native", "CODE:ISSUER", or a contract id for tokens that only exist on Soroban. */
   asset: string;
+  /** Accounts and contracts with a positive balance. */
   holders: number;
+  /** Every trustline, zero balances included. XLM: every account. */
+  trustlines: number;
   /** Base units as a digit string. */
   supply: string;
+  /** The daily snapshot's ledger, and when it was taken in unix seconds. */
+  ledger: number;
+  takenAt: number;
 }
 
 interface ChAsset {
   asset: string;
   holders: string | number;
+  trustlines: string | number;
   supply: string | number;
+  ledger: string | number;
+  /** UTC, "2026-12-03 00:15:59". */
+  computed_at: string;
 }
+
+const ASSET_COLUMNS = "asset, holders, trustlines, supply, ledger, toString(computed_at) AS computed_at";
 
 const toAsset = (r: ChAsset): IndexedAsset => ({
   asset: r.asset,
   holders: Number(r.holders),
+  trustlines: Number(r.trustlines),
   supply: String(r.supply),
+  ledger: Number(r.ledger),
+  takenAt: Date.parse(`${r.computed_at.replace(" ", "T")}Z`) / 1000,
 });
 
 /** Assets by number of holders. `after` is the last row already shown. */
@@ -30,13 +45,13 @@ export async function indexedAssets(
 ): Promise<IndexedAsset[]> {
   const rows = after
     ? await chQuery<ChAsset>(
-        `SELECT asset, holders, supply FROM assets
+        `SELECT ${ASSET_COLUMNS} FROM assets
          WHERE (holders, asset) < ({holders:UInt64}, {asset:String})
          ORDER BY holders DESC, asset DESC LIMIT {limit:UInt32}`,
         { holders: after.holders, asset: after.asset, limit },
       )
     : await chQuery<ChAsset>(
-        `SELECT asset, holders, supply FROM assets
+        `SELECT ${ASSET_COLUMNS} FROM assets
          ORDER BY holders DESC, asset DESC LIMIT {limit:UInt32}`,
         { limit },
       );
@@ -45,7 +60,7 @@ export async function indexedAssets(
 
 export async function indexedAsset(asset: string): Promise<IndexedAsset | null> {
   const [row] = await chQuery<ChAsset>(
-    `SELECT asset, holders, supply FROM assets WHERE asset = {asset:String}`,
+    `SELECT ${ASSET_COLUMNS} FROM assets WHERE asset = {asset:String}`,
     { asset },
   );
   return row ? toAsset(row) : null;
@@ -79,7 +94,7 @@ export interface IndexedToken extends IndexedAsset {
 /** A Soroban-only token, built from its transfers. */
 export async function indexedToken(contractId: string): Promise<IndexedToken | null> {
   const [row] = await chQuery<ChAsset & { complete: boolean | number }>(
-    `SELECT asset, holders, supply, complete FROM assets WHERE asset = {asset:String}`,
+    `SELECT ${ASSET_COLUMNS}, complete FROM assets WHERE asset = {asset:String}`,
     { asset: contractId },
   );
   return row ? { ...toAsset(row), complete: Boolean(row.complete) } : null;

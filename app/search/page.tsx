@@ -52,7 +52,7 @@ export default async function SearchPage({
                   <Address address={asset.asset_issuer} chars={6} />
                 </div>
                 <span className="font-mono text-xs text-dim">
-                  {asset.accounts.authorized.toLocaleString("en-US")} holders
+                  {asset.accounts.authorized.toLocaleString("en-US")} trustlines
                 </span>
               </div>
             ))}

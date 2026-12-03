@@ -18,6 +18,7 @@ import {
   indexedTokenActivity,
   indexedTopHolders,
   indexedXlmPrice,
+  type IndexedAsset,
   type IndexedHolder,
   type IndexedHolderLink,
 } from "./indexer/assets";
@@ -42,15 +43,46 @@ export const searchAssetsByCode = cache(
   },
 );
 
-export interface AssetSummary {
+/** From the indexer's daily snapshot of the ledger state (about 00:15 UTC). */
+export interface SnapshotAsset {
+  source: "snapshot";
   identity: AssetIdentity;
+  /** Accounts and contracts with a positive balance. */
   holders: number;
+  /** Every trustline, zero balances included. XLM: every account. */
+  trustlines: number;
   /** Base units as a digit string: stroops for lumens and issued assets. */
+  supply: string;
+  ledger: number;
+  /** Unix seconds. */
+  takenAt: number;
+}
+
+/** Live from Horizon, which counts trustlines but not holders. */
+export interface HorizonAsset {
+  source: "horizon";
+  identity: AssetIdentity;
+  trustlines: number;
+  /** Base units as a digit string. */
   supply: string;
 }
 
+export type AssetSummary = SnapshotAsset | HorizonAsset;
+
+function snapshotAsset(identity: AssetIdentity, a: IndexedAsset): SnapshotAsset {
+  return {
+    source: "snapshot",
+    identity,
+    holders: a.holders,
+    trustlines: a.trustlines,
+    supply: a.supply,
+    ledger: a.ledger,
+    takenAt: a.takenAt,
+  };
+}
+
 export interface AssetDirectoryPage {
-  rows: AssetSummary[];
+  rows: SnapshotAsset[];
   /** Rank of the first row, 1-based. */
   firstRank: number;
   nextCursor: string | null;
@@ -75,10 +107,10 @@ export async function getAssetDirectory(cursor?: string): Promise<AssetDirectory
   }
   const found = await indexedAssets(after, DIRECTORY_PAGE);
   const firstRank = (after?.rank ?? 0) + 1;
-  const rows: AssetSummary[] = [];
+  const rows: SnapshotAsset[] = [];
   for (const a of found) {
     const identity = fromAssetKey(a.asset);
-    if (identity) rows.push({ identity, holders: a.holders, supply: a.supply });
+    if (identity) rows.push(snapshotAsset(identity, a));
   }
   const last = found[found.length - 1];
   return {
@@ -98,7 +130,7 @@ function toStroops(amount: string | undefined): bigint {
   return BigInt(int + frac.padEnd(7, "0").slice(0, 7));
 }
 
-async function horizonAsset(identity: AssetIdentity): Promise<AssetSummary> {
+async function horizonAsset(identity: AssetIdentity): Promise<HorizonAsset> {
   // Horizon has no record for lumens, and Soroban-only tokens aren't assets to it
   if (identity.kind !== "issued") throw new NotFoundError("Asset");
   const page = await (await horizon())
@@ -117,22 +149,22 @@ async function horizonAsset(identity: AssetIdentity): Promise<AssetSummary> {
       })
     | undefined;
   if (!record) throw new NotFoundError("Asset");
-  const holders = Object.values(record.accounts ?? {}).reduce((a, b) => a + Number(b), 0);
+  const trustlines = Object.values(record.accounts ?? {}).reduce((a, b) => a + Number(b), 0);
   const supply =
     Object.values(record.balances ?? {}).reduce((sum, b) => sum + toStroops(b), 0n) +
     toStroops(record.claimable_balances_amount) +
     toStroops(record.liquidity_pools_amount) +
     toStroops(record.contracts_amount);
-  return { identity, holders, supply: supply.toString() };
+  return { source: "horizon", identity, trustlines, supply: supply.toString() };
 }
 
 /** Holders and supply of one asset: indexer on mainnet, Horizon otherwise. Throws NotFoundError. */
 export const getAsset = cache(async (identity: AssetIdentity): Promise<AssetSummary> =>
-  withIndexer(
+  withIndexer<AssetSummary>(
     `asset ${identity.kind === "issued" ? identity.code : identity.kind}`,
     async () => {
       const found = await indexedAsset(assetKey(identity));
-      return found ? { identity, holders: found.holders, supply: found.supply } : null;
+      return found ? snapshotAsset(identity, found) : null;
     },
     () => horizonAsset(identity),
   ),
@@ -161,7 +193,7 @@ export const getTopHolders = cache(
 
 /** Holders and supply of a Soroban-only token, indexer only. Null when off, failed or not indexed. */
 export const getToken = cache((contractId: string) =>
-  indexerRead("token", () => indexedToken(contractId)),
+  indexerRead("token", () => indexedToken(contractId), { read: "token" }),
 );
 
 export type { IndexedHolderLink as HolderLink };

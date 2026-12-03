@@ -32,6 +32,11 @@ export function shortUtcDay(date: number): string {
   return new Date(date * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
+/** A UTC moment as "2 Dec 00:15 UTC", from unix seconds. */
+export function shortUtcTime(date: number): string {
+  return `${shortUtcDay(date)} ${new Date(date * 1000).toISOString().slice(11, 16)} UTC`;
+}
+
 /**
  * The newest day both daily series have, so two figures are compared over the
  * same day. Null when they share none. Dates are unix seconds, start of the day.

@@ -51,7 +51,10 @@ export const indexedLedgerTransaction = {
 export const indexedXlm = {
   asset: "native",
   holders: 7_654_321,
+  trustlines: 7_654_000,
   supply: "500000000000000",
+  ledger: INDEXED_LEDGER,
+  computed_at: "2026-01-01 00:15:00",
 };
 
 export const indexedXlmHolders = [

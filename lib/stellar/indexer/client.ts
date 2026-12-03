@@ -1,6 +1,7 @@
 import "server-only";
 import { activeNetworkId } from "../network";
 import { limiter } from "./limit";
+import { countRead, type ReadKind } from "./readCounts";
 
 // two stores behind one login: ClickHouse holds history, the API (PostgREST)
 // holds current state
@@ -96,7 +97,7 @@ const nothing = (value: unknown) => value == null || (Array.isArray(value) && va
  * skips the network cookie, so those pages can stay static.
  *
  * One line per read in every environment, the request accounting reviewers
- * look at. It names who answered:
+ * look at, and the same count at /api/metrics by `read`. It names who answered:
  *   index             the index had the data
  *   index, not found  the index answered that nothing exists at that address
  *                     or id, and no other source had it either
@@ -107,7 +108,7 @@ export async function withIndexer<T>(
   label: string,
   fromIndexer: () => Promise<T | null>,
   fallback: () => Promise<T>,
-  { anyNetwork = false }: { anyNetwork?: boolean } = {},
+  { anyNetwork = false, read = "other" }: { anyNetwork?: boolean; read?: ReadKind } = {},
 ): Promise<T> {
   if (!(anyNetwork ? configured : await indexerActive())) return fallback();
   const started = Date.now();
@@ -116,6 +117,7 @@ export async function withIndexer<T>(
     const result = await fromIndexer();
     if (result !== null) {
       console.info(`[indexer] ${label}: index ${Date.now() - started}ms`);
+      countRead(read, "index");
       return result;
     }
   } catch (error) {
@@ -127,15 +129,19 @@ export async function withIndexer<T>(
     other = await fallback();
   } catch (error) {
     console.warn(`[indexer] ${label}: failed, ${why}; other source error: ${reason(error)}`);
+    countRead(read, "failed");
     throw error;
   }
   if (!nothing(other)) {
     // the one case where the page shows data that isn't from the index
     console.warn(`[indexer] ${label}: other source, ${why}`);
+    countRead(read, "other_source");
   } else if (failure === null) {
     console.info(`[indexer] ${label}: index ${Date.now() - started}ms, not found`);
+    countRead(read, "not_found");
   } else {
     console.warn(`[indexer] ${label}: failed, ${why}`);
+    countRead(read, "failed");
   }
   return other;
 }
@@ -144,15 +150,21 @@ export async function withIndexer<T>(
  * For data only the indexer has: null when it is off or fails, logged the
  * same way as withIndexer.
  */
-export async function indexerRead<T>(label: string, read: () => Promise<T>): Promise<T | null> {
+export async function indexerRead<T>(
+  label: string,
+  load: () => Promise<T>,
+  { read = "other" }: { read?: ReadKind } = {},
+): Promise<T | null> {
   if (!(await indexerActive())) return null;
   const started = Date.now();
   try {
-    const result = await read();
+    const result = await load();
     console.info(`[indexer] ${label}: index ${Date.now() - started}ms${result == null ? ", not found" : ""}`);
+    countRead(read, result == null ? "not_found" : "index");
     return result;
   } catch (error) {
     console.warn(`[indexer] ${label}: failed, index error: ${reason(error)}`);
+    countRead(read, "failed");
     return null;
   }
 }
