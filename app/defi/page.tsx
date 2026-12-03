@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Coins, Droplets, Scale, TrendingUp } from "lucide-react";
+import { Coins, Droplets, Info, Scale, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
@@ -148,15 +148,25 @@ export default async function DefiPage() {
           order book, the classic pools and the Soroban pools of Aquarius and Soroswap.
           DefiLlama&apos;s figures sit next to ours for comparison.
         </p>
+        <p
+          role="note"
+          className="mt-2 flex w-fit items-start gap-2 rounded-lg border border-gold/40 bg-gold/10 px-3 py-2 text-sm"
+        >
+          <Info className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden="true" />
+          <span>
+            <span className="font-semibold">Note:</span> lending protocols such as Blend aren&apos;t
+            currently included in the DeFi TVL.
+          </span>
+        </p>
       </div>
 
       {totals ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatTile
             label="Value locked"
-            info="Both sides of every pool we can value, plus what open offers sell on the order book, at prices from our own pools."
+            info="Both sides of every pool we can value, plus what open offers sell on the order book, at prices from our own pools. Exchanges only: deposits in lending protocols such as Blend aren't counted."
             value={usd(sum((t) => t.tvlUsd) + (orderBook?.tvlUsd ?? 0))}
-            caption={`${sum((t) => t.pools).toLocaleString("en-US")}${totals.some((t) => t.protocol === "classic" && t.pools >= CLASSIC_POOLS) ? "+" : ""} pools${orderBook?.tvlUsd ? " and the order book" : ""}`}
+            caption={`${sum((t) => t.pools).toLocaleString("en-US")}${totals.some((t) => t.protocol === "classic" && t.pools >= CLASSIC_POOLS) ? "+" : ""} pools${orderBook?.tvlUsd ? " and the order book" : ""}, lending excluded`}
             icon={Droplets}
           />
           <StatTile
