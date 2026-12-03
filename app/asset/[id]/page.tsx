@@ -245,7 +245,7 @@ function HoldersTile({ asset }: { asset: AssetSummary }) {
       label="Holders"
       info="Accounts and contracts with a positive balance. Trustlines count every trustline, empty ones included."
       value={asset.holders.toLocaleString("en-US")}
-      caption={`of ${asset.trustlines.toLocaleString("en-US")} trustlines`}
+      caption={`${asset.trustlines.toLocaleString("en-US")} trustlines`}
       icon={Users}
     />
   );

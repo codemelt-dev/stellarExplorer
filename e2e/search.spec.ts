@@ -133,7 +133,7 @@ test("asset code search normalizes case and opens the chosen asset", async ({
   await expect(
     page.getByRole("heading", { name: "Assets matching USDC" }),
   ).toBeVisible();
-  await expect(page.getByText("42 holders", { exact: true })).toBeVisible();
+  await expect(page.getByText("42 trustlines", { exact: true })).toBeVisible();
   await page
     .getByRole("main")
     .locator(`a[href="/asset/USDC-${ISSUER}"]`)
