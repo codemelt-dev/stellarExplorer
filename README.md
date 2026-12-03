@@ -40,7 +40,7 @@ One exception to that path: on testnet, or when the indexer fails, the browser s
 | Analytics | `/analytics` | the network per complete UTC day from our indexer: transactions (classic and Soroban), failure rate, operations and their types, active and new accounts, fees (classic and Soroban), contract calls, new contracts and token transfers over 7, 30 or 90 days, the latest day against its 7-day average, the most called contracts of the week, and every number in a table |
 | Search | `/search` | `G`/`M`/`C` addresses, transaction hashes, ledger numbers, asset codes and federation addresses (`name*domain`, resolved in the browser through the domain's `stellar.toml`) |
 
-The site opens on mainnet. The header switches to testnet and back, and connects a wallet read-only (Freighter, xBull). The indexer holds the network's full history, from genesis (30 September 2015) to the latest ledger, so analytics, events and account history all come from it.
+The site opens on mainnet. The header switches to testnet and back, and connects a wallet read-only (Freighter, xBull, Albedo, Lobstr and the other wallets Stellar Wallets Kit supports). The indexer holds the network's full history, from genesis (30 September 2015) to the latest ledger, so analytics, events and account history all come from it.
 
 The humanizer covers all 27 operation types (24 classic, plus `invoke_host_function`, `extend_footprint_ttl` and `restore_footprint`), with a safe fallback for anything unknown. Amounts stay `bigint` from the wire to the screen; no stroop math runs in floating point.
 

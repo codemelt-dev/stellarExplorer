@@ -11,7 +11,7 @@ const OPERATOR = "Codemelt";
 const CONTACT_EMAIL = "contact@codemelt.com";
 // keep in sync with GA4 Admin > Data retention
 const ANALYTICS_RETENTION = "14 months";
-const UPDATED = "9 November 2026";
+const UPDATED = "3 December 2026";
 
 const link = "text-gold underline-offset-4 hover:underline";
 
@@ -55,7 +55,25 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
-      <Section title="Analytics, only if you allow it">
+      <Section title="Visit counts, without cookies">
+        <p>
+          We use Cloudflare Web Analytics to count visits and see which pages people use. It sets no
+          cookies, stores nothing in your browser and doesn&apos;t follow you from one visit to the
+          next or across other sites, so it runs without asking.
+        </p>
+        <p>
+          It records the page you open, the site that sent you, your browser, system and device
+          type, your country and how fast the page loaded. Your IP address is used to work out the
+          country and isn&apos;t kept. We don&apos;t link any of this to a wallet address.
+        </p>
+        <p>
+          The legal basis is our legitimate interest in knowing how the site is used. Cloudflare,
+          Inc. processes the data for us. A content blocker stops it, and the site works the same
+          without it.
+        </p>
+      </Section>
+
+      <Section title="Google Analytics, only if you allow it">
         <p>
           With your permission we use Google Analytics, loaded through Google Tag Manager, to count
           visits and see which pages people use. Until you click Accept on the cookie banner,
@@ -103,13 +121,14 @@ export default function PrivacyPage() {
             DefiLlama (<span className="font-mono">icons.llamao.fi</span>), for protocol logos on
             the DeFi pages.
           </li>
-          <li>Your wallet app, such as Freighter or xBull, when you connect it.</li>
+          <li>Your wallet app, such as Freighter, xBull or Lobstr, when you connect it.</li>
         </ul>
       </Section>
 
       <Section title="Server logs">
         <p>
-          Our hosting provider records each request, with its IP address, time, page and browser, to
+          Requests reach the site through Cloudflare, which protects it from abuse. Cloudflare and
+          our hosting provider record each request, with its IP address, time, page and browser, to
           run the site and keep it secure. Addresses and hashes you look up are part of the page
           address, so they appear there too. These logs are kept for a short time and aren&apos;t
           used to profile anyone. The legal basis is our legitimate interest in a working, secure
