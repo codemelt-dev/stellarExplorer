@@ -91,12 +91,12 @@ Addresses are logged in full (shortened here). Each line names who answered:
 - `other source`: the index didn't have it, or failed, and the old source answered. The only case where a page shows data that isn't from the index.
 - `failed`: the index failed and nothing else answered.
 
-A contract read starts with who asked: `contract` is a contract page, `asset contract` an asset page looking for its asset's contract, `token` a token being named on some other page. Mainnet has no RPC configured, so contract reads there never end in `other source`. `[horizon] tx raw` is the XDR tab, the only Horizon read on an indexer-served transaction page. On Vercel: project, Logs, search `[indexer]`. Vercel keeps logs for a short time, so export them during a review window.
+A contract read starts with who asked: `contract` is a contract page, `asset contract` an asset page looking for its asset's contract, `token` a token being named on some other page. Mainnet has no RPC configured, so contract reads there never end in `other source`. `[horizon] tx raw` is the XDR tab, the only Horizon read on an indexer-served transaction page. In production the app runs under PM2, so the lines are in `pm2 logs` and in the app's `-out.log` under `~/.pm2/logs`.
 
 The same reads are counted at `/api/metrics`, in Prometheus's text format, as `astrolabe_indexer_reads_total{read, outcome}`:
 
 - `outcome` is who answered, as in the log lines: `index`, `not_found`, `other_source` or `failed`.
-- `read` is what the read was for: `contract` (the contract itself) and `contract storage`, `contract creation`, `contract interface`, `contract calls`, `contract events`, `contract older events` and `contract wasm` (the contract page's sections), `asset contract`, `token` (a token being named, or a Soroban token's holders on its contract page), and `other` for every other read.
+- `read` is what the read was for: `contract` (the contract itself) and `contract storage`, `contract creation`, `contract interface`, `contract calls`, `contract events`, `contract older events` and `contract wasm` (the contract page's sections; `contract interface` also counts a transaction page reading a contract's interface to name its arguments, as the log line does), `asset contract`, `token` (a token being named, or a Soroban token's holders on its contract page), and `other` for every other read.
 
 The counts hold no addresses or visitor data, and start again from zero when the server restarts. The backend's Prometheus scrapes them, and Grafana charts them over time.
 
