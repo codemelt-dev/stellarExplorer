@@ -206,7 +206,8 @@ test("the DeFi overview adds up our pools by protocol next to DefiLlama", async 
   });
   await expect(classic).toContainText("$4.0M");
   await expect(classic).toContainText("not listed");
-  await expect(classic).toContainText("$200");
+  // the volume column is yesterday's, and the index has no daily trades here
+  await expect(classic).toContainText("$0");
   await expect(
     main.getByRole("link", { name: "Open Soroswap", exact: true }),
   ).toContainText("$400.0K");

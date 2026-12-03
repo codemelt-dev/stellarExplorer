@@ -108,7 +108,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   const [holders, issuer, contract, price] = await Promise.all([
     getTopHolders(identity),
     identity.kind === "issued" ? quiet(getAccount(identity.issuer)) : null,
-    contractId ? quiet(getContractSummary(contractId)) : null,
+    contractId ? quiet(getContractSummary(contractId, "asset contract")) : null,
     getAssetPrice(identity),
   ]);
   const toml = issuer?.home_domain ? await fetchTomlOrgInfo(issuer.home_domain) : null;

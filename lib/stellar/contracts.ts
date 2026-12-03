@@ -81,11 +81,16 @@ export class ContractSourceError extends Error {}
  * mainnet has no RPC behind it, so that case must not read as "doesn't exist".
  */
 export const getContractSummary = cache(
-  async (contractId: string): Promise<ContractSummary | null> => {
+  async (
+    contractId: string,
+    // who is asking, so the log tells a contract page from an asset page
+    // checking for its contract or a token being named somewhere
+    asker: "contract" | "asset contract" | "token" = "contract",
+  ): Promise<ContractSummary | null> => {
     if (!StrKey.isValidContract(contractId)) return null;
     let indexerFailed = false;
     const summary = await withIndexer(
-      `contract ${contractId.slice(0, 6)}`,
+      `${asker} ${contractId}`,
       async () => {
         try {
           return await indexedContractSummary(contractId);
@@ -125,7 +130,7 @@ export const getContractStorage = cache(
   async (contractId: string, after?: string): Promise<ContractStoragePage | null> => {
     if (!StrKey.isValidContract(contractId)) return null;
     if (after && !/^[0-9a-f]{64}$/.test(after)) return null;
-    return indexerRead(`contract ${contractId.slice(0, 6)} storage`, () =>
+    return indexerRead(`contract ${contractId} storage`, () =>
       indexedContractStorage(contractId, after),
     );
   },
@@ -153,7 +158,7 @@ export async function getContractWasm(
 ): Promise<{ hash: string; wasm: Buffer } | null> {
   if (!StrKey.isValidContract(contractId)) return null;
   return withIndexer(
-    `contract ${contractId.slice(0, 6)} wasm`,
+    `contract ${contractId} wasm`,
     () => indexedContractWasm(contractId),
     () => rpcContractWasm(contractId),
   );
@@ -249,7 +254,7 @@ export const getTokenInfo = cache(async (contractId: string): Promise<TokenInfo 
   if (cached && cached.expires > Date.now()) return cached.value;
   let value: TokenInfo | null = null;
   try {
-    const summary = await getContractSummary(contractId);
+    const summary = await getContractSummary(contractId, "token");
     value = (summary && tokenMetadata(summary)) ?? null;
   } catch {
     // source down: say nothing rather than cache a miss
@@ -262,7 +267,7 @@ export const getTokenInfo = cache(async (contractId: string): Promise<TokenInfo 
 /** Who deployed it and when. Only the indexer knows. */
 export const getContractCreation = cache(
   async (contractId: string): Promise<ContractCreation | null> =>
-    indexerRead(`contract ${contractId.slice(0, 6)} creation`, () =>
+    indexerRead(`contract ${contractId} creation`, () =>
       indexedContractCreation(contractId),
     ),
 );
@@ -293,11 +298,12 @@ async function rpcContractInterface(contractId: string): Promise<ContractFunctio
 /** Function signatures parsed from the contract's WASM spec (contract meta). */
 export const getContractInterface = cache(
   async (contractId: string): Promise<ContractFunction[] | null> => {
+    if (!StrKey.isValidContract(contractId)) return null;
     const cacheKey = `${(await activeNetwork()).id}:${contractId}`;
     const cached = ifaceCache.get(cacheKey);
     if (cached && cached.expires > Date.now()) return cached.value;
     const value = await withIndexer(
-      `contract ${contractId.slice(0, 6)} interface`,
+      `contract ${contractId} interface`,
       () => indexedContractInterface(contractId),
       () => rpcContractInterface(contractId),
     );
@@ -334,7 +340,7 @@ const CALLS = 50;
 /** The contract's newest calls, from the indexer only: null on testnet or when it failed. */
 export const getContractCalls = cache(
   (contractId: string): Promise<ContractCall[] | null> =>
-    indexerRead(`contract ${contractId.slice(0, 6)} calls`, () => indexedContractCalls(contractId, CALLS)),
+    indexerRead(`contract ${contractId} calls`, () => indexedContractCalls(contractId, CALLS)),
 );
 
 export interface ContractEventsPage {
@@ -368,7 +374,7 @@ export const getContractEvents = cache(
     withTokens(
       contractId,
       await withIndexer(
-        `contract ${contractId.slice(0, 6)} events`,
+        `contract ${contractId} events`,
         () => indexedContractEvents(contractId),
         async () => {
           const events = await rpcContractEvents(contractId);
@@ -385,7 +391,7 @@ export async function getOlderContractEvents(
 ): Promise<ContractEventsPage | null> {
   return withTokens(
     contractId,
-    await indexerRead(`contract ${contractId.slice(0, 6)} older events`, () =>
+    await indexerRead(`contract ${contractId} older events`, () =>
       indexedContractEvents(contractId, before),
     ),
   );

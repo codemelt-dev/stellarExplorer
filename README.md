@@ -75,14 +75,23 @@ Indexer reads with another source go through `withIndexer` in [`lib/stellar/inde
 Every indexer read logs one line on the server, in production too:
 
 ```
-[indexer] transaction: indexer 212ms
-[indexer] contract CDL74R events: indexer 138ms
-[indexer] account history: fallback (not indexed)
-[indexer] transaction: fallback (failed) ClickHouse 503: ...
+[indexer] transaction: index 212ms
+[indexer] contract CDL74R…OQIQ events: index 138ms
+[indexer] asset contract CAZ7VB…K3QD: index 8ms, not found
+[indexer] account history: other source, not in the index
+[indexer] transaction: other source, index error: ClickHouse 503: ...
+[indexer] contract CDL74R…OQIQ events: failed, index error: ClickHouse 503: ...
 [horizon] tx raw bf74c998
 ```
 
-`indexer` means the indexer answered. `fallback` means the old source did, and why. `[horizon] tx raw` is the XDR tab, the only Horizon read on an indexer-served transaction page. On Vercel: project, Logs, search `[indexer]`. Vercel keeps logs for a short time, so export them during a review window.
+Addresses are logged in full (shortened here). Each line names who answered:
+
+- `index`: the index had the data.
+- `index …, not found`: the index answered that nothing exists at that address or id, and no other source had it either. An asset page asking whether its asset has a contract ends here for most classic assets.
+- `other source`: the index didn't have it, or failed, and the old source answered. The only case where a page shows data that isn't from the index.
+- `failed`: the index failed and nothing else answered.
+
+A contract read starts with who asked: `contract` is a contract page, `asset contract` an asset page looking for its asset's contract, `token` a token being named on some other page. Mainnet has no RPC configured, so contract reads there never end in `other source`. `[horizon] tx raw` is the XDR tab, the only Horizon read on an indexer-served transaction page. On Vercel: project, Logs, search `[indexer]`. Vercel keeps logs for a short time, so export them during a review window.
 
 The indexed history covers every ledger from genesis (ledger 2, 30 September 2015) to the network tip. Live indexing started at ledger 64,806,592 (6 October 2026); everything before it was backfilled.
 

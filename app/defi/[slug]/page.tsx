@@ -35,7 +35,7 @@ import {
   type PoolProtocol,
 } from "@/lib/stellar/pools";
 import { CLASSIC_AMM } from "@/lib/stellar/protocols";
-import { compactUsd, percentGap } from "@/lib/format";
+import { compactUsd, lastSharedDay, percentGap, shortUtcDay } from "@/lib/format";
 
 const usd = (n: number) => (n === 0 ? "$0" : n < 1 ? "<$1" : compactUsd(n));
 
@@ -132,6 +132,11 @@ export default async function ProtocolPage({
   const ownVolume = own?.volume ?? [];
   const lastDays = (n: number) => ownVolume.slice(-n);
   const volumeOver = (n: number) => lastDays(n).reduce((sum, d) => sum + d.volume, 0);
+  // DefiLlama's volume is per complete UTC day: ours is set against it over
+  // the newest day both have, or shown for our newest day without it
+  const comparedDay = lastSharedDay(ownVolume, volume?.chart ?? []) ?? ownVolume.at(-1)?.date ?? null;
+  const onComparedDay = (days: Array<{ date: number; volume: number }>) =>
+    days.find((d) => d.date === comparedDay)?.volume ?? null;
   const daysCaption = (n: number) => (lastDays(n).length < n ? `${lastDays(n).length} days indexed so far` : "USD, from our index");
   // we read only the most valuable classic pools, so a full read means there are more
   const poolCount = (n: number) => `${n.toLocaleString("en-US")}${indexed === "classic" && n >= CLASSIC_POOLS ? "+" : ""}`;
@@ -354,7 +359,11 @@ export default async function ProtocolPage({
                 <ComparisonTable
                   rows={[
                     { label: "Value locked", ours: own.tvlUsd, theirs: detail.currentTvl },
-                    { label: "Volume 24h", ours: own.volume24hUsd, theirs: volume?.total24h ?? null },
+                    {
+                      label: comparedDay === null ? "Volume, last day" : `Volume, ${shortUtcDay(comparedDay)}`,
+                      ours: onComparedDay(ownVolume),
+                      theirs: onComparedDay(volume?.chart ?? []),
+                    },
                     { label: "Volume 7d", ours: ownVolume.length >= 7 ? volumeOver(7) : null, theirs: volume?.total7d ?? null },
                   ]}
                 />
