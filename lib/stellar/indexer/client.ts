@@ -83,12 +83,25 @@ export async function apiGet<T>(view: string, query: Record<string, string>): Pr
   return (await res.json()) as T[];
 }
 
+const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+// no answer at all, or a list with nothing in it
+const nothing = (value: unknown) => value == null || (Array.isArray(value) && value.length === 0);
+
 /**
  * Indexer first, the old source (Horizon or RPC) when it is off, fails, or
- * returns null. Null means "not indexed", so data the indexer lacks (testnet,
- * a ledger not ingested yet) still resolves.
+ * returns null. Null means the index has no record, so data it lacks
+ * (testnet, a ledger not ingested yet) still resolves.
  * `anyNetwork` is for mainnet facts shown on every network (home stats). It
  * skips the network cookie, so those pages can stay static.
+ *
+ * One line per read in every environment, the request accounting reviewers
+ * look at. It names who answered:
+ *   index             the index had the data
+ *   index, not found  the index answered that nothing exists at that address
+ *                     or id, and no other source had it either
+ *   other source      the index didn't have it, or failed, and the old source answered
+ *   failed            the index failed and nothing else answered
  */
 export async function withIndexer<T>(
   label: string,
@@ -97,23 +110,34 @@ export async function withIndexer<T>(
   { anyNetwork = false }: { anyNetwork?: boolean } = {},
 ): Promise<T> {
   if (!(anyNetwork ? configured : await indexerActive())) return fallback();
-  // one line per read in every environment: the server logs then show which
-  // source answered each page, the request accounting reviewers look at
   const started = Date.now();
+  let failure: string | null = null;
   try {
     const result = await fromIndexer();
     if (result !== null) {
-      console.info(`[indexer] ${label}: indexer ${Date.now() - started}ms`);
+      console.info(`[indexer] ${label}: index ${Date.now() - started}ms`);
       return result;
     }
-    console.info(`[indexer] ${label}: fallback (not indexed)`);
   } catch (error) {
-    console.warn(
-      `[indexer] ${label}: fallback (failed)`,
-      error instanceof Error ? error.message : error,
-    );
+    failure = reason(error);
   }
-  return fallback();
+  const why = failure === null ? "not in the index" : `index error: ${failure}`;
+  let other: T;
+  try {
+    other = await fallback();
+  } catch (error) {
+    console.warn(`[indexer] ${label}: failed, ${why}; other source error: ${reason(error)}`);
+    throw error;
+  }
+  if (!nothing(other)) {
+    // the one case where the page shows data that isn't from the index
+    console.warn(`[indexer] ${label}: other source, ${why}`);
+  } else if (failure === null) {
+    console.info(`[indexer] ${label}: index ${Date.now() - started}ms, not found`);
+  } else {
+    console.warn(`[indexer] ${label}: failed, ${why}`);
+  }
+  return other;
 }
 
 /**
@@ -125,10 +149,10 @@ export async function indexerRead<T>(label: string, read: () => Promise<T>): Pro
   const started = Date.now();
   try {
     const result = await read();
-    console.info(`[indexer] ${label}: indexer ${Date.now() - started}ms`);
+    console.info(`[indexer] ${label}: index ${Date.now() - started}ms${result == null ? ", not found" : ""}`);
     return result;
   } catch (error) {
-    console.warn(`[indexer] ${label}: failed`, error instanceof Error ? error.message : error);
+    console.warn(`[indexer] ${label}: failed, index error: ${reason(error)}`);
     return null;
   }
 }

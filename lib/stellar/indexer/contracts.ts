@@ -76,12 +76,18 @@ export const indexedContractWasm = cache(
   },
 );
 
-/** Function signatures parsed from the stored Wasm. Null for asset contracts or missing code. */
+/** Function signatures parsed from the stored Wasm. Null for asset contracts, missing code or code without a spec. */
 export async function indexedContractInterface(
   contractId: string,
 ): Promise<ContractFunction[] | null> {
   const code = await indexedContractWasm(contractId);
-  return code ? specFunctions(contract.Spec.fromWasm(code.wasm)) : null;
+  if (!code) return null;
+  try {
+    return specFunctions(contract.Spec.fromWasm(code.wasm));
+  } catch {
+    // the code is there but carries no spec section: no interface to show
+    return null;
+  }
 }
 
 interface ApiEntry {
