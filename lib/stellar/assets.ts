@@ -161,7 +161,7 @@ export const getTopHolders = cache(
 
 /** Holders and supply of a Soroban-only token, indexer only. Null when off, failed or not indexed. */
 export const getToken = cache((contractId: string) =>
-  indexerRead("token", () => indexedToken(contractId)),
+  indexerRead("token", () => indexedToken(contractId), { read: "token" }),
 );
 
 export type { IndexedHolderLink as HolderLink };

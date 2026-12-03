@@ -100,6 +100,7 @@ export const getContractSummary = cache(
         }
       },
       () => rpcContractSummary(contractId),
+      { read: asker },
     );
     if (!summary && indexerFailed) throw new ContractSourceError("contract source unavailable");
     return summary;
@@ -130,9 +131,9 @@ export const getContractStorage = cache(
   async (contractId: string, after?: string): Promise<ContractStoragePage | null> => {
     if (!StrKey.isValidContract(contractId)) return null;
     if (after && !/^[0-9a-f]{64}$/.test(after)) return null;
-    return indexerRead(`contract ${contractId} storage`, () =>
-      indexedContractStorage(contractId, after),
-    );
+    return indexerRead(`contract ${contractId} storage`, () => indexedContractStorage(contractId, after), {
+      read: "contract storage",
+    });
   },
 );
 
@@ -161,6 +162,7 @@ export async function getContractWasm(
     `contract ${contractId} wasm`,
     () => indexedContractWasm(contractId),
     () => rpcContractWasm(contractId),
+    { read: "contract wasm" },
   );
 }
 
@@ -267,9 +269,9 @@ export const getTokenInfo = cache(async (contractId: string): Promise<TokenInfo 
 /** Who deployed it and when. Only the indexer knows. */
 export const getContractCreation = cache(
   async (contractId: string): Promise<ContractCreation | null> =>
-    indexerRead(`contract ${contractId} creation`, () =>
-      indexedContractCreation(contractId),
-    ),
+    indexerRead(`contract ${contractId} creation`, () => indexedContractCreation(contractId), {
+      read: "contract creation",
+    }),
 );
 
 // parsing a spec means RPC round-trips, so completed lookups stick around a while
@@ -306,6 +308,7 @@ export const getContractInterface = cache(
       `contract ${contractId} interface`,
       () => indexedContractInterface(contractId),
       () => rpcContractInterface(contractId),
+      { read: "contract interface" },
     );
     // misses are cached too, retrying every view is wasteful
     ifaceCache.set(cacheKey, { expires: Date.now() + 600_000, value });
@@ -340,7 +343,9 @@ const CALLS = 50;
 /** The contract's newest calls, from the indexer only: null on testnet or when it failed. */
 export const getContractCalls = cache(
   (contractId: string): Promise<ContractCall[] | null> =>
-    indexerRead(`contract ${contractId} calls`, () => indexedContractCalls(contractId, CALLS)),
+    indexerRead(`contract ${contractId} calls`, () => indexedContractCalls(contractId, CALLS), {
+      read: "contract calls",
+    }),
 );
 
 export interface ContractEventsPage {
@@ -380,6 +385,7 @@ export const getContractEvents = cache(
           const events = await rpcContractEvents(contractId);
           return events && { events, next: null };
         },
+        { read: "contract events" },
       ),
     ),
 );
@@ -391,9 +397,9 @@ export async function getOlderContractEvents(
 ): Promise<ContractEventsPage | null> {
   return withTokens(
     contractId,
-    await indexerRead(`contract ${contractId} older events`, () =>
-      indexedContractEvents(contractId, before),
-    ),
+    await indexerRead(`contract ${contractId} older events`, () => indexedContractEvents(contractId, before), {
+      read: "contract older events",
+    }),
   );
 }
 
