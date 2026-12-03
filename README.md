@@ -11,7 +11,7 @@ Live at https://astrostellar.xyz
 ```text
                                  browser
                                     │
-  Next.js app (Vercel) ─────────────┼──────────────────────────────────────┐
+  Next.js app (self-hosted) ────────┼──────────────────────────────────────┐
   │ app/ pages → lib/stellar/ (one module per domain) → withIndexer        │
   │ mainnet: indexer first, Horizon or RPC when it is off, fails or misses │
   │ testnet: Horizon and Stellar RPC                                       │
@@ -134,7 +134,7 @@ bun install
 bun dev
 ```
 
-Open http://localhost:3000. It opens on mainnet and runs with no settings, on public Horizon. For the indexer, and a Soroban fallback, put these in `.env.local` (and in the Vercel project for deploys):
+Open http://localhost:3000. It opens on mainnet and runs with no settings, on public Horizon. For the indexer, and a Soroban fallback, put these in `.env.local` (and in the server's `.env` for deploys):
 
 | Variable | Default | What |
 |---|---|---|
