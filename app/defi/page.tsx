@@ -20,7 +20,7 @@ import { ProtocolCharts } from "@/components/defi/ProtocolCharts";
 import { listHeadClass } from "@/components/layout/listTable";
 import { InfoHint } from "@/components/layout/InfoHint";
 import { PROTOCOL_LABEL } from "@/components/pool/PoolPair";
-import { getProtocols, PROTOCOLS, type ProtocolRow, type TvlBreakdownRow } from "@/lib/stellar/defi";
+import { getProtocols, getProtocolVolume, PROTOCOLS, type ProtocolRow, type TvlBreakdownRow } from "@/lib/stellar/defi";
 import {
   CLASSIC_POOLS,
   getProtocolTotals,
@@ -31,9 +31,9 @@ import {
   type ProtocolVolumeDay,
   type ProtocolTotals,
 } from "@/lib/stellar/pools";
-import { getOrderBookTotals } from "@/lib/stellar/orderBook";
+import { getOrderBookTotals, getOrderBookVolumeHistory } from "@/lib/stellar/orderBook";
 import { CLASSIC_AMM, protocolLogo } from "@/lib/stellar/protocols";
-import { compactUsd, percentGap } from "@/lib/format";
+import { compactUsd, lastSharedDay, percentGap, shortUtcDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "DeFi on Stellar · Stellar Explorer" };
@@ -68,6 +68,9 @@ interface Row {
   indexed: boolean;
   ours: Ours | null;
   llama: ProtocolRow | null;
+  /** Volume over the compared day, ours and DefiLlama's; null when that side has none. */
+  dayVolume: number | null;
+  llamaDayVolume: number | null;
 }
 
 // we read only the most valuable classic pools, so a full read means there are more
@@ -77,14 +80,22 @@ const capped = (r: Row) => r.key === "classic" && (r.ours?.pools ?? 0) >= CLASSI
 const counted = (r: Row) => r.ours !== null && (r.ours.pools === null ? r.ours.tvlUsd > 0 : r.ours.pools > 0);
 
 export default async function DefiPage() {
-  const [totals, llama, history, volume, orderBook] = await Promise.all([
+  const [totals, llama, history, volume, orderBook, bookVolume, llamaVolume] = await Promise.all([
     getProtocolTotals(),
     getProtocols(),
     getProtocolTvlHistory(),
     getProtocolVolumeHistory(),
     getOrderBookTotals(),
+    getOrderBookVolumeHistory(),
+    Promise.all(INDEXED.map(({ slug }) => (slug ? getProtocolVolume(slug) : null))),
   ]);
   const llamaBySlug = new Map(llama.map((p) => [p.slug, p]));
+
+  // DefiLlama's volume is per complete UTC day, so ours is set against it
+  // over the same day: the newest one both have, or our newest without it
+  const llamaDays = llamaVolume.flatMap((v) => v?.chart ?? []);
+  const day = lastSharedDay(volume ?? [], llamaDays) ?? volume?.at(-1)?.date ?? null;
+  const onDay = <T extends { date: number }>(days: T[] | null | undefined) => days?.find((d) => d.date === day);
 
   const dex = PROTOCOLS.find((p) => p.slug === ORDER_BOOK)!;
   const orderBookRow: Row = {
@@ -96,8 +107,10 @@ export default async function DefiPage() {
     indexed: true,
     ours: orderBook && { pools: null, tvlUsd: orderBook.tvlUsd, volume24hUsd: orderBook.volume24hUsd },
     llama: llamaBySlug.get(ORDER_BOOK) ?? null,
+    dayVolume: onDay(bookVolume)?.volume ?? null,
+    llamaDayVolume: null,
   };
-  const poolRows: Row[] = INDEXED.map(({ protocol, slug }) => {
+  const poolRows: Row[] = INDEXED.map(({ protocol, slug }, i) => {
     const meta = PROTOCOLS.find((p) => p.slug === slug);
     return {
       key: protocol,
@@ -108,6 +121,8 @@ export default async function DefiPage() {
       indexed: true,
       ours: totals?.find((t) => t.protocol === protocol) ?? null,
       llama: (slug && llamaBySlug.get(slug)) || null,
+      dayVolume: onDay(volume)?.volume[protocol] ?? null,
+      llamaDayVolume: onDay(llamaVolume[i]?.chart)?.volume ?? null,
     };
   });
   const indexedRows = [...poolRows, orderBookRow];
@@ -122,6 +137,8 @@ export default async function DefiPage() {
     indexed: false,
     ours: null,
     llama: llamaBySlug.get(p.slug) ?? null,
+    dayVolume: null,
+    llamaDayVolume: null,
   }));
   const rows = [
     ...indexedRows.sort((x, y) => (y.ours?.tvlUsd ?? 0) - (x.ours?.tvlUsd ?? 0)),
@@ -133,6 +150,7 @@ export default async function DefiPage() {
   const both = indexedRows.filter((r) => counted(r) && r.llama?.tvl);
   const oursBoth = both.reduce((s, r) => s + r.ours!.tvlUsd, 0);
   const llamaBoth = both.reduce((s, r) => s + r.llama!.tvl!, 0);
+  const dayName = day === null ? "last day" : shortUtcDay(day);
 
   return (
     <div className="flex flex-col gap-5">
@@ -166,7 +184,7 @@ export default async function DefiPage() {
             label="Value locked"
             info="Both sides of every pool we can value, plus what open offers sell on the order book, at prices from our own pools. Exchanges only: deposits in lending protocols such as Blend aren't counted."
             value={usd(sum((t) => t.tvlUsd) + (orderBook?.tvlUsd ?? 0))}
-            caption={`${sum((t) => t.pools).toLocaleString("en-US")}${totals.some((t) => t.protocol === "classic" && t.pools >= CLASSIC_POOLS) ? "+" : ""} pools${orderBook?.tvlUsd ? " and the order book" : ""}, lending excluded`}
+            caption={`${sum((t) => t.pools).toLocaleString("en-US")}${totals.some((t) => t.protocol === "classic" && t.pools >= CLASSIC_POOLS) ? "+" : ""} pools${orderBook?.tvlUsd ? " and the order book" : ""}`}
             icon={Droplets}
           />
           <StatTile
@@ -226,8 +244,9 @@ export default async function DefiPage() {
                 <HintedHead label="TVL, ours" hint={HINT.tvlOurs} />
                 <HintedHead label="TVL, DefiLlama" hint={HINT.llama} />
                 <TableHead className="text-right">Gap</TableHead>
-                <HintedHead label="Vol 24h, ours" hint={HINT.volumeOurs} />
-                <HintedHead label="Vol 24h, DefiLlama" hint={HINT.llama} className="pr-4" />
+                <HintedHead label={`Vol ${dayName}, ours`} hint={HINT.volumeOurs} />
+                <HintedHead label={`Vol ${dayName}, DefiLlama`} hint={HINT.volumeLlama} />
+                <TableHead className="pr-4 text-right">Gap</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -280,10 +299,15 @@ export default async function DefiPage() {
                       {measured && r.llama?.tvl ? percentGap(r.ours!.tvlUsd, r.llama.tvl) : "–"}
                     </TableCell>
                     <TableCell className="text-right font-mono tabular-nums">
-                      {measured ? usd(r.ours!.volume24hUsd) : "–"}
+                      {measured && r.dayVolume !== null ? usd(r.dayVolume) : "–"}
                     </TableCell>
-                    <TableCell className="pr-4 text-right font-mono tabular-nums">
-                      {r.llama?.volume24h ? compactUsd(r.llama.volume24h) : "–"}
+                    <TableCell className="text-right font-mono tabular-nums">
+                      {r.llamaDayVolume ? compactUsd(r.llamaDayVolume) : "–"}
+                    </TableCell>
+                    <TableCell className="pr-4 text-right font-mono text-dim tabular-nums">
+                      {measured && r.dayVolume !== null && r.llamaDayVolume
+                        ? percentGap(r.dayVolume, r.llamaDayVolume)
+                        : "–"}
                     </TableCell>
                   </ClickableRow>
                 );
@@ -308,7 +332,9 @@ const HINT = {
   tvlOurs:
     "Prices come from our own pools. A pool counts once one side is XLM, USDC or another deeply traded asset and that side is really held, so a pool of unpriced tokens isn't counted and a junk token can't inflate one. The order book's value locked is what open offers sell of those assets; an issuer's offers of its own asset don't count.",
   volumeOurs:
-    "Each trade is valued by its XLM, USDC or deeply traded side, at prices from our own pools. Order book fills where an issuer hands over its own asset don't count: that's issuing, not trading.",
+    "Every trade over that whole UTC day, the same day as DefiLlama's figure beside it. Each is valued by its XLM, USDC or deeply traded side, at that day's prices from our own pools. Order book fills where an issuer hands over its own asset don't count: that's issuing, not trading.",
+  volumeLlama:
+    "DefiLlama counts volume per complete UTC day, so this is the same day as ours. The Volume 24h tile above is the last 24 hours up to now instead, and can differ a lot from either.",
   llama:
     "DefiLlama prices tokens from outside markets and reads Aquarius's pool list from its router, so small gaps come from prices and from pools only one of us counts. It doesn't list the classic AMM pools at all.",
   byProtocol:

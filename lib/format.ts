@@ -27,6 +27,20 @@ export function formatPrice(n: number): string {
   return `$${n.toPrecision(3)}`;
 }
 
+/** A UTC day as "2 Dec", from unix seconds. */
+export function shortUtcDay(date: number): string {
+  return new Date(date * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+/**
+ * The newest day both daily series have, so two figures are compared over the
+ * same day. Null when they share none. Dates are unix seconds, start of the day.
+ */
+export function lastSharedDay(ours: Array<{ date: number }>, theirs: Array<{ date: number }>): number | null {
+  const dates = new Set(theirs.map((d) => d.date));
+  return ours.findLast((d) => dates.has(d.date))?.date ?? null;
+}
+
 // how far one figure is from another, as "+4.1%" or "-12.0%"
 export function percentGap(ours: number, theirs: number): string {
   const gap = (ours - theirs) / theirs;
