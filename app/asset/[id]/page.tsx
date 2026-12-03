@@ -243,7 +243,7 @@ function HoldersTile({ asset }: { asset: AssetSummary }) {
   return (
     <StatTile
       label="Holders"
-      info={`Accounts and contracts with a positive balance, StellarExpert's "funded". Trustlines count every trustline, zero balances included, StellarExpert's "total".`}
+      info="Accounts and contracts with a positive balance. Trustlines count every trustline, empty ones included."
       value={asset.holders.toLocaleString("en-US")}
       caption={`of ${asset.trustlines.toLocaleString("en-US")} trustlines`}
       icon={Users}
