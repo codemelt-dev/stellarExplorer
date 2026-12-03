@@ -54,14 +54,20 @@ export const allHolders = Array.from({ length: 125 }, (_, i) => ({
 export const assetSummary = (asset: string) => ({
   asset,
   holders: 1200,
+  trustlines: 1500,
   supply: "100000000000000",
   on_offers: "0",
+  ledger: INDEXED_LEDGER,
+  computed_at: `${utcDay()} 00:15:00`,
 });
 // Standard Soroban token uses 9 decimals: 25,000 of 10,000,000 = 0.25%.
 export const tokenSummary = (asset: string) => ({
   asset,
   holders: 1200,
+  trustlines: 0,
   supply: "10000000000000000",
+  ledger: INDEXED_LEDGER,
+  computed_at: `${utcDay()} 00:15:00`,
   complete: asset !== INCOMPLETE_TOKEN,
 });
 export const tokenHolders = allHolders.map((h) => ({

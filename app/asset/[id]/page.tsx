@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Coins, DollarSign, Globe, PieChart, SearchX, Users } from "lucide-react";
+import { Clock, Coins, DollarSign, Globe, PieChart, SearchX, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { HistorySection } from "@/components/asset/HistorySection";
@@ -12,14 +12,20 @@ import { StatTile } from "@/components/stats/StatTile";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
 import { getAccount } from "@/lib/stellar/accounts";
-import { assetContractId, getAsset, getTopHolders } from "@/lib/stellar/assets";
+import {
+  assetContractId,
+  getAsset,
+  getTopHolders,
+  type AssetSummary,
+  type SnapshotAsset,
+} from "@/lib/stellar/assets";
 import { parseAssetId, type AssetIdentity } from "@/lib/stellar/assetId";
 import { formatAmount, stroopsToLumens } from "@/lib/stellar/amount";
 import { getContractSummary } from "@/lib/stellar/contracts";
 import { activeNetwork } from "@/lib/stellar/network";
 import { fetchTomlOrgInfo } from "@/lib/stellar/toml";
 import { NotFoundError } from "@/lib/stellar/transactions";
-import { compactNumber, formatPrice } from "@/lib/format";
+import { compactNumber, formatPrice, shortUtcTime } from "@/lib/format";
 import { getAssetPrice, type AssetPrice } from "@/lib/stellar/pricing";
 
 export async function generateMetadata({
@@ -158,34 +164,32 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile
-          label="Price"
-          info="From our own liquidity pools: the deepest pool against XLM (or Circle USDC), with XLM priced from the XLM / USDC pool. Pools holding under 1,000 XLM aren't used; without one, the order book's mid price."
-          value={priceValue(price, identity.code)}
-          caption={priceCaption(price, identity.kind === "native", netLabel)}
-          icon={DollarSign}
-        />
-        <StatTile
-          label="Holders"
-          info="Accounts that hold this asset."
-          value={asset.holders.toLocaleString("en-US")}
-          icon={Users}
-        />
-        <StatTile
-          label="Supply"
-          info="Everything in circulation: in accounts, liquidity pools, contracts and unclaimed balances."
-          value={compactNumber(Number(stroopsToLumens(asset.supply)))}
-          caption={`${exactSupply.int}${exactSupply.frac ? `.${exactSupply.frac}` : ""} ${identity.code}`}
-          icon={Coins}
-        />
-        <StatTile
-          label="Top 10 hold"
-          info="Share of the supply held by the ten largest holders. High means concentrated."
-          value={top10 === null ? "–" : `${top10.toFixed(1)}%`}
-          caption={top10 === null ? "needs the holder ranking" : "of the supply"}
-          icon={PieChart}
-        />
+      <div className="flex flex-col gap-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile
+            label="Price"
+            info="From our own liquidity pools: the deepest pool against XLM (or Circle USDC), with XLM priced from the XLM / USDC pool. Pools holding under 1,000 XLM aren't used; without one, the order book's mid price."
+            value={priceValue(price, identity.code)}
+            caption={priceCaption(price, identity.kind === "native", netLabel)}
+            icon={DollarSign}
+          />
+          <HoldersTile asset={asset} />
+          <StatTile
+            label="Supply"
+            info={supplyInfo(asset)}
+            value={compactNumber(Number(stroopsToLumens(asset.supply)))}
+            caption={`${exactSupply.int}${exactSupply.frac ? `.${exactSupply.frac}` : ""} ${identity.code}`}
+            icon={Coins}
+          />
+          <StatTile
+            label="Top 10 hold"
+            info="Share of the supply held by the ten largest holders. High means concentrated."
+            value={top10 === null ? "–" : `${top10.toFixed(1)}%`}
+            caption={top10 === null ? "needs the holder ranking" : "of the supply"}
+            icon={PieChart}
+          />
+        </div>
+        {asset.source === "snapshot" ? <SnapshotNote asset={asset} /> : null}
       </div>
 
       {contract && contractId && (
@@ -212,6 +216,63 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
         netLabel={netLabel}
       />
     </div>
+  );
+}
+
+function HoldersTile({ asset }: { asset: AssetSummary }) {
+  if (asset.source === "horizon") {
+    return (
+      <StatTile
+        label="Trustlines"
+        info="Accounts with a trustline to this asset, zero balances included. Live from Horizon, which doesn't count holders."
+        value={asset.trustlines.toLocaleString("en-US")}
+        icon={Users}
+      />
+    );
+  }
+  if (asset.identity.kind === "native") {
+    return (
+      <StatTile
+        label="Holders"
+        info="Accounts and contracts with a positive balance."
+        value={asset.holders.toLocaleString("en-US")}
+        icon={Users}
+      />
+    );
+  }
+  return (
+    <StatTile
+      label="Holders"
+      info={`Accounts and contracts with a positive balance, StellarExpert's "funded". Trustlines count every trustline, zero balances included, StellarExpert's "total".`}
+      value={asset.holders.toLocaleString("en-US")}
+      caption={`of ${asset.trustlines.toLocaleString("en-US")} trustlines`}
+      icon={Users}
+    />
+  );
+}
+
+function supplyInfo(asset: AssetSummary): string {
+  if (asset.source === "horizon") {
+    return "In accounts, liquidity pools, claimable balances and contracts, live from Horizon.";
+  }
+  if (asset.identity.kind === "native") return "Every lumen in existence: the ledger's total coins.";
+  return "In accounts, liquidity pools, claimable balances and contracts.";
+}
+
+// the daily snapshot is hours old by the afternoon, so say when it was taken
+function SnapshotNote({ asset }: { asset: SnapshotAsset }) {
+  const figures =
+    asset.identity.kind === "native"
+      ? "Holders, supply and the top 10's share"
+      : "Holders, trustlines, supply and the top 10's share";
+  return (
+    <p className="flex items-start gap-1.5 text-xs text-dim">
+      <Clock className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+      <span>
+        {figures} as of ledger {asset.ledger.toLocaleString("en-US")}, {shortUtcTime(asset.takenAt)}, from our
+        daily copy of the ledger state.
+      </span>
+    </p>
   );
 }
 

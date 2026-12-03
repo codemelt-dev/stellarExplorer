@@ -21,7 +21,7 @@ import { getAssetDirectory, type AssetSummary } from "@/lib/stellar/assets";
 import { assetHref, assetKey } from "@/lib/stellar/assetId";
 import { formatAmount, stroopsToLumens } from "@/lib/stellar/amount";
 import { activeNetwork } from "@/lib/stellar/network";
-import { compactNumber } from "@/lib/format";
+import { compactNumber, shortUtcTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Assets · Stellar Explorer" };
 
@@ -61,8 +61,16 @@ export default async function AssetsPage({
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Assets</h1>
         <p className="text-sm text-dim">
-          Every asset on {network.label.toLowerCase()}, ranked by how many accounts hold it.
-          Refreshed once a day.
+          Every asset on {network.label.toLowerCase()}, ranked by holders: accounts and contracts with a
+          positive balance.{" "}
+          {page.rows[0] ? (
+            <>
+              As of ledger {page.rows[0].ledger.toLocaleString("en-US")}, {shortUtcTime(page.rows[0].takenAt)},
+              refreshed once a day.
+            </>
+          ) : (
+            "Refreshed once a day."
+          )}
         </p>
       </div>
 
