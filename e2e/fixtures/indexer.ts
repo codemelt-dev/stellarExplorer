@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { Address, Asset, Networks, StrKey, xdr } from "@stellar/stellar-sdk";
-import { ACCOUNT, ISSUER, LEDGER } from "./stellar";
+import { ACCOUNT, ISSUER, LEDGER, RECIPIENT } from "./stellar";
 
 export const INDEXER_CLICKHOUSE = "https://clickhouse.indexer.e2e.invalid";
 export const INDEXER_API = "https://api.indexer.e2e.invalid";
@@ -175,3 +175,61 @@ export const indexedSorobanFees = indexedNetworkDays.map((d) => ({
 }));
 // the pair is also the most called contract of the week
 export const indexedTopContracts = [{ contract_id: SOROSWAP_PAIR, calls: "1200", callers: "34" }];
+
+// Assets only the index knows by this code: the Horizon fixtures have no
+// answer for it, so a search that reached Horizon would fail the run.
+export const INDEXED_SEARCH_CODE = "INDX";
+export const indexedSearchAssets = [
+  { issuer: ISSUER, holders: 900, trustlines: 1_500 },
+  { issuer: RECIPIENT, holders: 120, trustlines: 300 },
+].map(({ issuer, holders, trustlines }) => ({
+  asset: `${INDEXED_SEARCH_CODE}:${issuer}`,
+  holders,
+  trustlines,
+  supply: "10000000000",
+  ledger: INDEXED_LEDGER,
+  computed_at: "2026-01-01 00:15:00",
+}));
+
+// An account only the index knows, with a history shorter than one page. The
+// Horizon fixtures reject it, so any Horizon read for it would fail the run.
+export const INDEXED_ACCOUNT = StrKey.encodeEd25519PublicKey(
+  Buffer.alloc(32, 11),
+);
+
+export const indexedAccount = {
+  account_id: INDEXED_ACCOUNT,
+  balance: "25000000000",
+  seq_num: "7",
+  num_subentries: 0,
+  num_sponsored: 0,
+  num_sponsoring: 0,
+  flags: 0,
+  home_domain: "",
+  master_weight: 1,
+  threshold_low: 0,
+  threshold_medium: 0,
+  threshold_high: 0,
+  signers: [],
+};
+
+const INDEXED_ACCOUNT_TX = { ledger_sequence: INDEXED_LEDGER, tx_index: 0 };
+
+export const indexedAccountActivity = [{ ...INDEXED_ACCOUNT_TX, roles: 0 }];
+
+export const indexedAccountOperations = [1, 0].map((opIndex) => ({
+  ...INDEXED_ACCOUNT_TX,
+  op_id: String(BigInt(INDEXED_LEDGER) * 4294967296n + BigInt(opIndex + 1)),
+  op_index: opIndex,
+  type: 11,
+  type_name: "bump_sequence",
+  source_account: INDEXED_ACCOUNT,
+  source_account_muxed: "",
+  details: JSON.stringify({ bump_to: String(100 + opIndex) }),
+  successful: 1,
+  closed_ts: 1_767_225_600,
+}));
+
+export const indexedAccountTxHashes = [
+  { ...INDEXED_ACCOUNT_TX, tx_hash: INDEXED_TX_HASH },
+];

@@ -157,26 +157,9 @@ async function indexedHistory(id: string, options: HistoryOptions): Promise<Oper
     prevCursor: records[0]?.paging_token ?? null,
     nextCursor: goingNewer ? (records[records.length - 1]?.paging_token ?? null) : page.cursor,
     hasNewer: !!cursor,
-    // a tab read by role covers the full history: once it runs out there is no more
-    hasOlder: goingNewer || !page.exhausted || (!role && (await olderOnHorizon(id, page.cursor))),
+    // the index holds the full history: once it runs out there is no more
+    hasOlder: goingNewer || !page.exhausted,
   };
-}
-
-// the indexer ran out going back: is there history from before it on Horizon?
-async function olderOnHorizon(id: string, cursor: string): Promise<boolean> {
-  try {
-    const page = await (await horizon())
-      .operations()
-      .forAccount(id)
-      .cursor(cursor)
-      .order("desc")
-      .limit(1)
-      .call();
-    return page.records.length > 0;
-  } catch (error) {
-    // 404 is no history there; otherwise can't tell, offer the link
-    return !isHorizon404(error);
-  }
 }
 
 // Payments use Horizon's dedicated endpoint; trades and contract calls scan

@@ -38,22 +38,45 @@ const toAsset = (r: ChAsset): IndexedAsset => ({
   takenAt: Date.parse(`${r.computed_at.replace(" ", "T")}Z`) / 1000,
 });
 
+/** Which assets a list covers: classic ones (lumens and issued) or Soroban-only tokens. */
+export type AssetType = "classic" | "soroban";
+
+const TYPE_FILTER: Record<AssetType, string> = { classic: "kind != 'soroban'", soroban: "kind = 'soroban'" };
+
 /** Assets by number of holders. `after` is the last row already shown. */
 export async function indexedAssets(
   after: { holders: number; asset: string } | null,
   limit: number,
+  type?: AssetType,
 ): Promise<IndexedAsset[]> {
+  const only = type ? TYPE_FILTER[type] : "1";
   const rows = after
     ? await chQuery<ChAsset>(
         `SELECT ${ASSET_COLUMNS} FROM assets
-         WHERE (holders, asset) < ({holders:UInt64}, {asset:String})
+         WHERE (holders, asset) < ({holders:UInt64}, {asset:String}) AND ${only}
          ORDER BY holders DESC, asset DESC LIMIT {limit:UInt32}`,
         { holders: after.holders, asset: after.asset, limit },
       )
     : await chQuery<ChAsset>(
         `SELECT ${ASSET_COLUMNS} FROM assets
+         WHERE ${only}
          ORDER BY holders DESC, asset DESC LIMIT {limit:UInt32}`,
         { limit },
+      );
+  return rows.map(toAsset);
+}
+
+/** Issued assets with this exact code, most held first; one issuer when it is given. */
+export async function indexedAssetsByCode(code: string, issuer: string | undefined, limit: number): Promise<IndexedAsset[]> {
+  const rows = issuer
+    ? await chQuery<ChAsset>(`SELECT ${ASSET_COLUMNS} FROM assets WHERE asset = {asset:String}`, {
+        asset: `${code}:${issuer}`,
+      })
+    : await chQuery<ChAsset>(
+        `SELECT ${ASSET_COLUMNS} FROM assets
+         WHERE startsWith(asset, {prefix:String})
+         ORDER BY holders DESC, asset DESC LIMIT {limit:UInt32}`,
+        { prefix: `${code}:`, limit },
       );
   return rows.map(toAsset);
 }

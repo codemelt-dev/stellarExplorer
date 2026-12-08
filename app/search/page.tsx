@@ -39,20 +39,20 @@ export default async function SearchPage({
           <Card className="gap-0 p-5 py-2">
             {assets.map((asset) => (
               <div
-                key={`${asset.asset_code}-${asset.asset_issuer}`}
+                key={`${asset.code}-${asset.issuer}`}
                 className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-2.5 last:border-b-0"
               >
                 <div className="flex items-center gap-3">
                   <Link
-                    href={`/asset/${asset.asset_code}-${asset.asset_issuer}`}
+                    href={`/asset/${asset.code}-${asset.issuer}`}
                     className="rounded-sm font-mono text-sm text-gold underline-offset-4 hover:underline"
                   >
-                    {asset.asset_code}
+                    {asset.code}
                   </Link>
-                  <Address address={asset.asset_issuer} chars={6} />
+                  <Address address={asset.issuer} chars={6} />
                 </div>
                 <span className="font-mono text-xs text-dim">
-                  {asset.accounts.authorized.toLocaleString("en-US")} trustlines
+                  {asset.trustlines.toLocaleString("en-US")} trustlines
                 </span>
               </div>
             ))}

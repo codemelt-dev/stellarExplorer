@@ -1,14 +1,22 @@
 import { test, expect } from "./support/test";
 import {
   CLASSIC_POOL_ADDRESS,
+  INDEXED_ACCOUNT,
   INDEXED_LEDGER,
   INDEXED_LEDGER_HASH,
+  INDEXED_SEARCH_CODE,
   INDEXED_TX_HASH,
   INDEXER_UNAVAILABLE_LEDGER,
   MISSING_INDEXED_ASSET_CODE,
   SOROSWAP_PAIR,
 } from "./fixtures/indexer";
-import { ISSUER, ledgerRecord, transactions, TX } from "./fixtures/stellar";
+import {
+  ISSUER,
+  RECIPIENT,
+  ledgerRecord,
+  transactions,
+  TX,
+} from "./fixtures/stellar";
 
 test.beforeEach(async ({ context, baseURL }) => {
   if (!baseURL) throw new Error("Playwright baseURL is required");
@@ -269,6 +277,50 @@ test("an unindexed mainnet asset falls back to Horizon's missing-record result",
         `No asset ${MISSING_INDEXED_ASSET_CODE} from this issuer on mainnet.`,
       ),
   ).toBeVisible();
+});
+
+test("mainnet asset code search lists the index's assets, most held first", async ({
+  page,
+}) => {
+  await page.goto(`/search?q=${INDEXED_SEARCH_CODE}`);
+  const main = page.getByRole("main");
+
+  await expect(
+    main.getByRole("heading", {
+      name: `Assets matching ${INDEXED_SEARCH_CODE}`,
+    }),
+  ).toBeVisible();
+  const results = main.locator(`a[href^="/asset/${INDEXED_SEARCH_CODE}-"]`);
+  await expect(results).toHaveCount(2);
+  await expect(results.first()).toHaveAttribute(
+    "href",
+    `/asset/${INDEXED_SEARCH_CODE}-${ISSUER}`,
+  );
+  await expect(
+    main.getByText("1,500 trustlines", { exact: true }),
+  ).toBeVisible();
+  await expect(main.getByText("300 trustlines", { exact: true })).toBeVisible();
+
+  await page.goto(`/search?q=${INDEXED_SEARCH_CODE}-${ISSUER}`);
+  await expect(results).toHaveCount(1);
+  await expect(
+    main.getByText("1,500 trustlines", { exact: true }),
+  ).toBeVisible();
+  await expect(main.locator(`a[href="/account/${RECIPIENT}"]`)).toHaveCount(0);
+});
+
+test("mainnet account history ends where the index ends", async ({ page }) => {
+  await page.goto(`/account/${INDEXED_ACCOUNT}`);
+  const main = page.getByRole("main");
+
+  await expect(
+    main.getByRole("heading", { name: "Account", exact: true }),
+  ).toBeVisible();
+  await expect(main.getByText("bumped sequence to").first()).toBeVisible();
+  await expect(main.getByText("101", { exact: true }).first()).toBeVisible();
+  await expect(
+    main.getByRole("link", { name: "Older →", exact: true }),
+  ).toHaveCount(0);
 });
 
 test("a first visit with no network cookie opens on mainnet", async ({

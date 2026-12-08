@@ -10,8 +10,10 @@ import { indexerActive, indexerRead, withIndexer } from "./indexer/client";
 import { indexedPricePools } from "./indexer/prices";
 import { buildPriceBook, orderBookPrice } from "./prices";
 import {
+  type AssetType,
   indexedAsset,
   indexedAssets,
+  indexedAssetsByCode,
   indexedHolderLinks,
   indexedListedAssets,
   indexedToken,
@@ -25,23 +27,38 @@ import {
 
 export type AssetRecord = Horizon.ServerApi.AssetRecord;
 
-/** Assets matching a code, most-held first. */
-export const searchAssetsByCode = cache(
-  async (code: string, issuer?: string): Promise<AssetRecord[]> => {
-    try {
-      let query = (await horizon())
-        .assets()
-        .forCode(code)
-        .order("desc")
-        .limit(10);
-      if (issuer) query = query.forIssuer(issuer);
-      const page = await query.call();
-      return page.records;
-    } catch {
-      return [];
-    }
-  },
-);
+/** An issued asset found by its code. */
+export interface AssetMatch {
+  code: string;
+  issuer: string;
+  trustlines: number;
+}
+
+const MATCHES = 10;
+
+/** Assets with a code, most held first: the index on mainnet, Horizon where there is none. */
+export const searchAssetsByCode = cache(async (code: string, issuer?: string): Promise<AssetMatch[]> => {
+  if (await indexerActive()) {
+    const found = await indexerRead(`asset search ${code}`, () => indexedAssetsByCode(code, issuer, MATCHES));
+    return (found ?? []).map((a) => ({
+      code,
+      issuer: a.asset.slice(code.length + 1),
+      trustlines: a.trustlines,
+    }));
+  }
+  try {
+    let query = (await horizon()).assets().forCode(code).order("desc").limit(MATCHES);
+    if (issuer) query = query.forIssuer(issuer);
+    const page = await query.call();
+    return page.records.map((r) => ({
+      code: r.asset_code,
+      issuer: r.asset_issuer,
+      trustlines: r.accounts.authorized,
+    }));
+  } catch {
+    return [];
+  }
+});
 
 /** From the indexer's daily snapshot of the ledger state (about 00:15 UTC). */
 export interface SnapshotAsset {
@@ -91,11 +108,11 @@ export interface AssetDirectoryPage {
 const DIRECTORY_PAGE = 50;
 
 /**
- * Assets ranked by holders, from the indexer. Null where there is none
- * (testnet); throws when it is there but fails.
+ * Assets ranked by holders, from the indexer, all of them or one `type`. Null
+ * where there is none (testnet); throws when it is there but fails.
  * `cursor` is "<rank>.<holders>.<asset key>" of the last row shown.
  */
-export async function getAssetDirectory(cursor?: string): Promise<AssetDirectoryPage | null> {
+export async function getAssetDirectory(cursor?: string, type?: AssetType): Promise<AssetDirectoryPage | null> {
   if (!(await indexerActive())) return null;
   let after: { rank: number; holders: number; asset: string } | null = null;
   if (cursor) {
@@ -105,7 +122,7 @@ export async function getAssetDirectory(cursor?: string): Promise<AssetDirectory
       after = null;
     }
   }
-  const found = await indexedAssets(after, DIRECTORY_PAGE);
+  const found = await indexedAssets(after, DIRECTORY_PAGE, type);
   const firstRank = (after?.rank ?? 0) + 1;
   const rows: SnapshotAsset[] = [];
   for (const a of found) {

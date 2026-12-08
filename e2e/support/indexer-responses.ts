@@ -1,6 +1,8 @@
 import { analyticsApi, analyticsClickhouse } from "./analytics-responses";
 import {
+  INDEXED_ACCOUNT,
   INDEXED_LEDGER,
+  INDEXED_SEARCH_CODE,
   INDEXER_MISSING_LEDGER,
   INDEXER_UNAVAILABLE_LEDGER,
   INDEXER_API,
@@ -9,6 +11,10 @@ import {
   MAINNET_XLM_INSTANCE_KEY_HASH,
   MISSING_INDEXED_ASSET,
   SOROSWAP_PAIR,
+  indexedAccount,
+  indexedAccountActivity,
+  indexedAccountOperations,
+  indexedAccountTxHashes,
   indexedAssetContracts,
   indexedClassicPool,
   indexedClassicPoolTrades,
@@ -23,6 +29,7 @@ import {
   indexedSoroswapTokens,
   indexedXlmUsdcPool,
   indexedNetworkDays,
+  indexedSearchAssets,
   indexedSorobanFees,
   indexedTopContracts,
 } from "../fixtures/indexer";
@@ -117,6 +124,32 @@ function clickhouseResponse(
     // Market decoration, latest DEX fills, the order book's 24h fills and the
     // asset history's daily fills have no activity in the base corpus.
     rows = [];
+  } else if (
+    body.includes("FROM assets") &&
+    body.includes("startsWith(asset")
+  ) {
+    // Search by asset code, most held first.
+    if (url.searchParams.get("param_prefix") !== `${INDEXED_SEARCH_CODE}:`) {
+      throw new Error("Asset search has an unexpected code");
+    }
+    rows = indexedSearchAssets;
+  } else if (body.includes("FROM account_activity")) {
+    if (url.searchParams.get("param_account") !== INDEXED_ACCOUNT) {
+      throw new Error("Account activity requested for an unknown account");
+    }
+    rows = indexedAccountActivity;
+  } else if (
+    body.includes("FROM operations") &&
+    url.searchParams.get("param_account") === INDEXED_ACCOUNT
+  ) {
+    rows = indexedAccountOperations;
+  } else if (
+    body.includes("FROM transactions") &&
+    body.includes("AS tx_hash") &&
+    body.includes(`(${INDEXED_LEDGER},0)`)
+  ) {
+    // Hashes for the indexed account's history rows.
+    rows = indexedAccountTxHashes;
   } else if (body.includes("FROM assets") && body.includes("on_offers > 0")) {
     // Nothing is on offer in the order book, so its value locked is zero.
     rows = [];
@@ -124,6 +157,8 @@ function clickhouseResponse(
     const asset = url.searchParams.get("param_asset");
     if (asset === "native") rows = [indexedXlm];
     else if (asset === MISSING_INDEXED_ASSET) rows = [];
+    else if (asset === indexedSearchAssets[0].asset)
+      rows = [indexedSearchAssets[0]];
     else
       throw new Error(`Missing indexed-asset fixture: ${asset ?? "missing"}`);
   } else if (body.includes("FROM top_holders")) {
@@ -295,6 +330,14 @@ function apiResponse(url: URL, method: string, headers: RequestHeaders) {
       return { status: 200, body: [] } satisfies FixtureResponse;
     }
     throw new Error(`Unexpected price-pool query: ${url.search}`);
+  }
+
+  if (url.searchParams.get("account_id") === `eq.${INDEXED_ACCOUNT}`) {
+    // Current state of the account only the index knows: lumens, nothing else.
+    if (url.pathname === "/accounts")
+      return { status: 200, body: [indexedAccount] } satisfies FixtureResponse;
+    if (url.pathname === "/trustlines" || url.pathname === "/data_entries")
+      return { status: 200, body: [] } satisfies FixtureResponse;
   }
 
   if (
