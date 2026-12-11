@@ -14,7 +14,8 @@
     "test:e2e:analytics-pools-and-holders": "playwright test --config=playwright.analytics-pools-and-holders.config.ts",
     "test:evidence:analytics-pools-and-holders": "node scripts/verify-analytics-pools-and-holders-evidence.mjs",
     "test:e2e:analytics-pools-and-holders:report": "playwright show-report playwright-report/analytics-pools-and-holders",
-    "test:evidence:live-analytics": "node scripts/verify-live-analytics-evidence.mjs"
+    "test:evidence:live-analytics": "node scripts/verify-live-analytics-evidence.mjs",
+    "test:unit:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "^2.5.0",
@@ -41,9 +42,11 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/coverage-v8": "4.1.10",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "nock": "^14.0.17",
+    "prettier": "^3.10.2",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",

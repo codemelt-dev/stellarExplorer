@@ -1,4 +1,10 @@
-import { Address, Asset, TransactionBuilder, scValToNative, xdr } from "@stellar/stellar-sdk";
+import {
+  Address,
+  Asset,
+  TransactionBuilder,
+  scValToNative,
+  xdr,
+} from "@stellar/stellar-sdk";
 import type { AssetRef } from "./txFlow";
 
 // defensive decoders: anything that fails to parse returns null and the UI
@@ -23,7 +29,8 @@ export function toDecodedValue(native: unknown): DecodedValue {
   }
   if (typeof native === "string") {
     const isAddress =
-      native.length === 56 && (native.startsWith("G") || native.startsWith("C"));
+      native.length === 56 &&
+      (native.startsWith("G") || native.startsWith("C"));
     return {
       kind: "scalar",
       text: native,
@@ -145,11 +152,15 @@ export function getSorobanReturnValue(
  * One transaction's meta, base64, out of a ledger archive file
  * (LedgerCloseMetaBatch). Null when the hash isn't in that ledger.
  */
-export function transactionMetaFromLedger(batch: Buffer, hash: string): string | null {
+export function transactionMetaFromLedger(
+  batch: Buffer,
+  hash: string,
+): string | null {
   try {
     const lcm = xdr.LedgerCloseMetaBatch.fromXDR(batch).ledgerCloseMeta()[0];
     if (!lcm) return null;
-    const body = lcm.switch() === 0 ? lcm.v0() : lcm.switch() === 1 ? lcm.v1() : lcm.v2();
+    const body =
+      lcm.switch() === 0 ? lcm.v0() : lcm.switch() === 1 ? lcm.v1() : lcm.v2();
     for (const applied of body.txProcessing()) {
       if (applied.result().transactionHash().toString("hex") === hash) {
         return applied.txApplyProcessing().toXDR("base64");
@@ -186,11 +197,17 @@ export function transactionRawFromLedger(
   batch: Buffer,
   hash: string,
   passphrase: string,
-): { signatures: string[]; envelope: string; result: string; meta: string } | null {
+): {
+  signatures: string[];
+  envelope: string;
+  result: string;
+  meta: string;
+} | null {
   try {
     const lcm = xdr.LedgerCloseMetaBatch.fromXDR(batch).ledgerCloseMeta()[0];
     if (!lcm) return null;
-    const body = lcm.switch() === 0 ? lcm.v0() : lcm.switch() === 1 ? lcm.v1() : lcm.v2();
+    const body =
+      lcm.switch() === 0 ? lcm.v0() : lcm.switch() === 1 ? lcm.v1() : lcm.v2();
     const applied = body
       .txProcessing()
       .find((a) => a.result().transactionHash().toString("hex") === hash);
@@ -230,7 +247,10 @@ export function getSorobanEvents(
     } else if (meta.switch() === 4) {
       // v4 splits events: contract events (transfer, mint, ...) live per
       // operation, the tx-level events() are the network charging the fee
-      events = meta.v4().operations().flatMap((o) => o.events());
+      events = meta
+        .v4()
+        .operations()
+        .flatMap((o) => o.events());
     }
     return events.map((event) => {
       let contractId: string | null = null;
@@ -279,7 +299,9 @@ export interface FeeEvents {
  * The fee as the ledger recorded it (meta v4): charged before the transaction,
  * the unused part refunded after. Null when the meta has no fee events.
  */
-export function getFeeEvents(resultMetaXdr: string | undefined): FeeEvents | null {
+export function getFeeEvents(
+  resultMetaXdr: string | undefined,
+): FeeEvents | null {
   if (!resultMetaXdr) return null;
   try {
     const meta = xdr.TransactionMeta.fromXDR(resultMetaXdr, "base64");
@@ -296,7 +318,9 @@ export function getFeeEvents(resultMetaXdr: string | undefined): FeeEvents | nul
       if (amount >= 0n) charged += amount;
       else refunded -= amount;
     }
-    return seen ? { charged: charged.toString(), refunded: refunded.toString() } : null;
+    return seen
+      ? { charged: charged.toString(), refunded: refunded.toString() }
+      : null;
   } catch {
     return null;
   }
@@ -343,7 +367,9 @@ export function verifiedStellarAsset(
 ): AssetRef | undefined {
   try {
     if (name === "native") {
-      return Asset.native().contractId(passphrase) === contractId ? { code: "XLM" } : undefined;
+      return Asset.native().contractId(passphrase) === contractId
+        ? { code: "XLM" }
+        : undefined;
     }
     const [code, issuer, ...rest] = name.split(":");
     if (!code || !issuer || rest.length) return undefined;
@@ -356,7 +382,10 @@ export function verifiedStellarAsset(
 }
 
 // a Stellar asset's contract names its asset in the last topic of its events
-function stellarAsset(event: DecodedContractEvent, passphrase: string): AssetRef | undefined {
+function stellarAsset(
+  event: DecodedContractEvent,
+  passphrase: string,
+): AssetRef | undefined {
   const last = event.topics[event.topics.length - 1];
   if (
     !event.contractId ||
@@ -397,16 +426,35 @@ export function describeTokenEvent(
   switch (name) {
     case "transfer": // topics: transfer, from, to
       if (addrs.length < 2) return null;
-      return { kind: "transfer", token, from: addrs[0], to: addrs[1], amount, asset };
+      return {
+        kind: "transfer",
+        token,
+        from: addrs[0],
+        to: addrs[1],
+        amount,
+        asset,
+      };
     case "mint": // mint, [admin], to
       if (!addrs.length) return null;
-      return { kind: "mint", token, to: addrs[addrs.length - 1], amount, asset };
+      return {
+        kind: "mint",
+        token,
+        to: addrs[addrs.length - 1],
+        amount,
+        asset,
+      };
     case "burn": // burn, from
       if (!addrs.length) return null;
       return { kind: "burn", token, from: addrs[0], amount, asset };
     case "clawback": // clawback, [admin], from
       if (!addrs.length) return null;
-      return { kind: "clawback", token, from: addrs[addrs.length - 1], amount, asset };
+      return {
+        kind: "clawback",
+        token,
+        from: addrs[addrs.length - 1],
+        amount,
+        asset,
+      };
     default:
       return null;
   }
@@ -424,8 +472,24 @@ export function sorobanTokenMovements(
     const d = describeTokenEvent(event, passphrase);
     if (!d) continue;
     const { amount, token, asset, kind } = d;
-    if (d.from) movements.push({ account: d.from, direction: "out", amount, token, asset, kind });
-    if (d.to) movements.push({ account: d.to, direction: "in", amount, token, asset, kind });
+    if (d.from)
+      movements.push({
+        account: d.from,
+        direction: "out",
+        amount,
+        token,
+        asset,
+        kind,
+      });
+    if (d.to)
+      movements.push({
+        account: d.to,
+        direction: "in",
+        amount,
+        token,
+        asset,
+        kind,
+      });
   }
   return movements;
 }
@@ -453,7 +517,12 @@ export function decodeTxError(resultXdr: string): DecodedTxError | null {
     const transactionCode = humanCode(pair.switch().name);
     const operationCodes: string[] = [];
     try {
-      for (const opResult of pair.results() ?? []) {
+      const operationResult =
+        pair.switch() === xdr.TransactionResultCode.txFeeBumpInnerFailed() ||
+        pair.switch() === xdr.TransactionResultCode.txFeeBumpInnerSuccess()
+          ? pair.innerResultPair().result().result()
+          : pair;
+      for (const opResult of operationResult.results() ?? []) {
         if (opResult.switch().name !== "opInner") {
           operationCodes.push(humanCode(opResult.switch().name));
           continue;
@@ -478,9 +547,14 @@ export function decodeTxError(resultXdr: string): DecodedTxError | null {
  * Same reason as decodeTxError, from stored result codes: the transaction's
  * as a number (-1), each operation's as a name ("payment_underfunded").
  */
-export function txErrorFromCodes(resultCode: number, opCodes: string[]): DecodedTxError {
+export function txErrorFromCodes(
+  resultCode: number,
+  opCodes: string[],
+): DecodedTxError {
   // fromValue exists at runtime, the sdk's typings leave it out
-  const codes = xdr.TransactionResultCode as unknown as { fromValue(value: number): { name: string } };
+  const codes = xdr.TransactionResultCode as unknown as {
+    fromValue(value: number): { name: string };
+  };
   let transactionCode: string;
   try {
     transactionCode = humanCode(codes.fromValue(resultCode).name);
@@ -533,16 +607,25 @@ export interface TxPreconditions {
   maxTime: string | null;
 }
 
-export function parsePreconditions(envelopeXdr: string): TxPreconditions | null {
+export function parsePreconditions(
+  envelopeXdr: string,
+): TxPreconditions | null {
   try {
     const envelope = xdr.TransactionEnvelope.fromXDR(envelopeXdr, "base64");
-    if (envelope.switch() !== xdr.EnvelopeType.envelopeTypeTx()) return null;
-    const cond = envelope.v1().tx().cond();
     let timeBounds: xdr.TimeBounds | null = null;
-    if (cond.switch().name === "precondTime") {
-      timeBounds = cond.timeBounds();
-    } else if (cond.switch().name === "precondV2") {
-      timeBounds = cond.v2().timeBounds();
+    if (envelope.switch() === xdr.EnvelopeType.envelopeTypeTxV0()) {
+      timeBounds = envelope.v0().tx().timeBounds();
+    } else {
+      const tx =
+        envelope.switch() === xdr.EnvelopeType.envelopeTypeTxFeeBump()
+          ? envelope.feeBump().tx().innerTx().v1().tx()
+          : envelope.v1().tx();
+      const cond = tx.cond();
+      if (cond.switch().name === "precondTime") {
+        timeBounds = cond.timeBounds();
+      } else if (cond.switch().name === "precondV2") {
+        timeBounds = cond.v2().timeBounds();
+      }
     }
     if (!timeBounds) return null;
     const min = timeBounds.minTime().toString();

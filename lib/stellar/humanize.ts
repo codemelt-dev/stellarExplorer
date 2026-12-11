@@ -9,7 +9,10 @@ export function txTypeLabel(
   if (types.length === 0) return null;
   if (types.every((t) => CONTRACT_TYPES.has(t))) {
     return {
-      label: types.length > 1 ? `${types.length} contract calls` : opBadge(types[0]).label,
+      label:
+        types.length > 1
+          ? `${types.length} contract calls`
+          : opBadge(types[0]).label,
       tone: "contract",
     };
   }
@@ -34,15 +37,25 @@ const t = (text: string): Segment => ({ kind: "text", text });
 const addr = (address: string): Segment => ({ kind: "address", address });
 const code = (text: string): Segment => ({ kind: "code", text });
 
-function amt(amount: string, assetType?: string, assetCode?: string, assetIssuer?: string): Segment {
+function amt(
+  amount: string,
+  assetType?: string,
+  assetCode?: string,
+  assetIssuer?: string,
+): Segment {
   if (!assetType || assetType === "native") {
     return { kind: "amount", amount, assetCode: "XLM" };
   }
   return { kind: "amount", amount, assetCode: assetCode ?? "?", assetIssuer };
 }
 
-function asset(assetType?: string, assetCode?: string, assetIssuer?: string): Segment {
-  if (!assetType || assetType === "native") return { kind: "asset", assetCode: "XLM" };
+function asset(
+  assetType?: string,
+  assetCode?: string,
+  assetIssuer?: string,
+): Segment {
+  if (!assetType || assetType === "native")
+    return { kind: "asset", assetCode: "XLM" };
   return { kind: "asset", assetCode: assetCode ?? "?", assetIssuer };
 }
 
@@ -84,7 +97,16 @@ export function humanizeOperationFor(
         return [t("received "), amount, t(" from "), addr(str(op, "from"))];
       }
       if (str(op, "from") === self) {
-        return [t("sent "), amount, t(" to "), addr(str(op, "to"))];
+        const sentAmount =
+          record.type === "payment"
+            ? amount
+            : amt(
+                str(op, "source_amount"),
+                str(op, "source_asset_type"),
+                str(op, "source_asset_code"),
+                str(op, "source_asset_issuer"),
+              );
+        return [t("sent "), sentAmount, t(" to "), addr(str(op, "to"))];
       }
       break;
     }
@@ -202,7 +224,12 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
       return [
         addr(str(op, "from")),
         t(" sent "),
-        amt(str(op, "amount"), str(op, "asset_type"), str(op, "asset_code"), str(op, "asset_issuer")),
+        amt(
+          str(op, "amount"),
+          str(op, "asset_type"),
+          str(op, "asset_code"),
+          str(op, "asset_issuer"),
+        ),
         t(" to "),
         addr(str(op, "to")),
       ];
@@ -211,9 +238,19 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
       return [
         addr(str(op, "from")),
         t(" sent "),
-        amt(str(op, "source_amount"), str(op, "source_asset_type"), str(op, "source_asset_code"), str(op, "source_asset_issuer")),
+        amt(
+          str(op, "source_amount"),
+          str(op, "source_asset_type"),
+          str(op, "source_asset_code"),
+          str(op, "source_asset_issuer"),
+        ),
         t(" → "),
-        amt(str(op, "amount"), str(op, "asset_type"), str(op, "asset_code"), str(op, "asset_issuer")),
+        amt(
+          str(op, "amount"),
+          str(op, "asset_type"),
+          str(op, "asset_code"),
+          str(op, "asset_issuer"),
+        ),
         t(" to "),
         addr(str(op, "to")),
         t(" via path payment"),
@@ -223,9 +260,19 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
       return [
         addr(str(op, "from")),
         t(" sent "),
-        amt(str(op, "source_amount"), str(op, "source_asset_type"), str(op, "source_asset_code"), str(op, "source_asset_issuer")),
+        amt(
+          str(op, "source_amount"),
+          str(op, "source_asset_type"),
+          str(op, "source_asset_code"),
+          str(op, "source_asset_issuer"),
+        ),
         t(" → "),
-        amt(str(op, "amount"), str(op, "asset_type"), str(op, "asset_code"), str(op, "asset_issuer")),
+        amt(
+          str(op, "amount"),
+          str(op, "asset_type"),
+          str(op, "asset_code"),
+          str(op, "asset_issuer"),
+        ),
         t(" to "),
         addr(str(op, "to")),
         t(" via path payment"),
@@ -240,9 +287,18 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
       return [
         addr(source),
         t(`${offerId === "0" ? " created" : " updated"} sell offer: `),
-        amt(amount, str(op, "selling_asset_type"), str(op, "selling_asset_code"), str(op, "selling_asset_issuer")),
+        amt(
+          amount,
+          str(op, "selling_asset_type"),
+          str(op, "selling_asset_code"),
+          str(op, "selling_asset_issuer"),
+        ),
         t(" for "),
-        asset(str(op, "buying_asset_type"), str(op, "buying_asset_code"), str(op, "buying_asset_issuer")),
+        asset(
+          str(op, "buying_asset_type"),
+          str(op, "buying_asset_code"),
+          str(op, "buying_asset_issuer"),
+        ),
         t(" at "),
         code(str(op, "price")),
       ];
@@ -257,9 +313,18 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
       return [
         addr(source),
         t(`${offerId === "0" ? " created" : " updated"} buy offer: `),
-        amt(amount, str(op, "buying_asset_type"), str(op, "buying_asset_code"), str(op, "buying_asset_issuer")),
+        amt(
+          amount,
+          str(op, "buying_asset_type"),
+          str(op, "buying_asset_code"),
+          str(op, "buying_asset_issuer"),
+        ),
         t(" paying with "),
-        asset(str(op, "selling_asset_type"), str(op, "selling_asset_code"), str(op, "selling_asset_issuer")),
+        asset(
+          str(op, "selling_asset_type"),
+          str(op, "selling_asset_code"),
+          str(op, "selling_asset_issuer"),
+        ),
         t(" at "),
         code(str(op, "price")),
       ];
@@ -269,21 +334,42 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
       return [
         addr(source),
         t(" created passive sell offer: "),
-        amt(str(op, "amount"), str(op, "selling_asset_type"), str(op, "selling_asset_code"), str(op, "selling_asset_issuer")),
+        amt(
+          str(op, "amount"),
+          str(op, "selling_asset_type"),
+          str(op, "selling_asset_code"),
+          str(op, "selling_asset_issuer"),
+        ),
         t(" for "),
-        asset(str(op, "buying_asset_type"), str(op, "buying_asset_code"), str(op, "buying_asset_issuer")),
+        asset(
+          str(op, "buying_asset_type"),
+          str(op, "buying_asset_code"),
+          str(op, "buying_asset_issuer"),
+        ),
         t(" at "),
         code(str(op, "price")),
       ];
 
     case "set_options": {
       const details: string[] = [];
-      if (op["home_domain"]) details.push(`home domain → ${str(op, "home_domain")}`);
-      if (op["signer_key"]) details.push(`signer ${str(op, "signer_key").slice(0, 4)}… weight ${str(op, "signer_weight")}`);
-      if (op["master_key_weight"] !== undefined) details.push(`master weight → ${str(op, "master_key_weight")}`);
-      if (op["low_threshold"] !== undefined) details.push(`thresholds ${str(op, "low_threshold")}/${str(op, "med_threshold")}/${str(op, "high_threshold")}`);
-      if (op["set_flags_s"]) details.push(`set flags ${(op["set_flags_s"] as string[]).join(", ")}`);
-      if (op["clear_flags_s"]) details.push(`clear flags ${(op["clear_flags_s"] as string[]).join(", ")}`);
+      if (op["home_domain"])
+        details.push(`home domain → ${str(op, "home_domain")}`);
+      if (op["signer_key"])
+        details.push(
+          `signer ${str(op, "signer_key").slice(0, 4)}… weight ${str(op, "signer_weight")}`,
+        );
+      if (op["master_key_weight"] !== undefined)
+        details.push(`master weight → ${str(op, "master_key_weight")}`);
+      if (op["low_threshold"] !== undefined)
+        details.push(
+          `thresholds ${str(op, "low_threshold")}/${str(op, "med_threshold")}/${str(op, "high_threshold")}`,
+        );
+      if (op["set_flags_s"])
+        details.push(`set flags ${(op["set_flags_s"] as string[]).join(", ")}`);
+      if (op["clear_flags_s"])
+        details.push(
+          `clear flags ${(op["clear_flags_s"] as string[]).join(", ")}`,
+        );
       if (op["inflation_dest"]) details.push("inflation destination");
       return [
         addr(source),
@@ -298,14 +384,22 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
       if (str(op, "asset_type") === "liquidity_pool_shares") {
         return [
           addr(str(op, "trustor")),
-          t(removing ? " removed trustline to liquidity pool " : " added trustline to liquidity pool "),
+          t(
+            removing
+              ? " removed trustline to liquidity pool "
+              : " added trustline to liquidity pool ",
+          ),
           code(str(op, "liquidity_pool_id").slice(0, 8) + "…"),
         ];
       }
       return [
         addr(str(op, "trustor")),
         t(removing ? " removed trustline to " : " added trustline to "),
-        asset(str(op, "asset_type"), str(op, "asset_code"), str(op, "asset_issuer")),
+        asset(
+          str(op, "asset_type"),
+          str(op, "asset_code"),
+          str(op, "asset_issuer"),
+        ),
       ];
     }
 
@@ -315,7 +409,11 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
         t(op["authorize"] ? " authorized " : " deauthorized "),
         addr(str(op, "trustor")),
         t(" to hold "),
-        asset(str(op, "asset_type"), str(op, "asset_code"), str(op, "asset_issuer")),
+        asset(
+          str(op, "asset_type"),
+          str(op, "asset_code"),
+          str(op, "asset_issuer"),
+        ),
       ];
 
     case "account_merge":
@@ -338,7 +436,11 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
     }
 
     case "bump_sequence":
-      return [addr(source), t(" bumped sequence to "), code(str(op, "bump_to"))];
+      return [
+        addr(source),
+        t(" bumped sequence to "),
+        code(str(op, "bump_to")),
+      ];
 
     case "create_claimable_balance":
       return [
@@ -353,7 +455,9 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
             assetIssuer: s.kind === "asset" ? s.assetIssuer : undefined,
           } as Segment;
         })(),
-        t(` for ${(op["claimants"] as unknown[] | undefined)?.length ?? "?"} claimant(s)`),
+        t(
+          ` for ${(op["claimants"] as unknown[] | undefined)?.length ?? "?"} claimant(s)`,
+        ),
       ];
 
     case "claim_claimable_balance":
@@ -384,7 +488,9 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
       return [
         addr(source),
         t(" revoked sponsorship"),
-        ...(target ? [t(" of "), target.startsWith("G") ? addr(target) : code(target)] : []),
+        ...(target
+          ? [t(" of "), target.startsWith("G") ? addr(target) : code(target)]
+          : []),
       ];
     }
 
@@ -392,7 +498,12 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
       return [
         addr(source),
         t(" clawed back "),
-        amt(str(op, "amount"), str(op, "asset_type"), str(op, "asset_code"), str(op, "asset_issuer")),
+        amt(
+          str(op, "amount"),
+          str(op, "asset_type"),
+          str(op, "asset_code"),
+          str(op, "asset_issuer"),
+        ),
         t(" from "),
         addr(str(op, "from")),
       ];
@@ -416,7 +527,11 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
         t(" changed trustline flags for "),
         addr(str(op, "trustor")),
         t(" on "),
-        asset(str(op, "asset_type"), str(op, "asset_code"), str(op, "asset_issuer")),
+        asset(
+          str(op, "asset_type"),
+          str(op, "asset_code"),
+          str(op, "asset_issuer"),
+        ),
         ...(parts.length ? [t(": "), code(parts.join(" · "))] : []),
       ];
     }
@@ -448,9 +563,12 @@ export function humanizeOperation(record: OperationRecord): Segment[] {
       const fn = str(op, "function");
       if (fn.includes("InvokeContract")) {
         const params = op["parameters"] as
-          | Array<{ value: string; type: string }>
-          | undefined;
-        if (params && params[0]?.type === "Address" && params[1]?.type === "Sym") {
+          Array<{ value: string; type: string }> | undefined;
+        if (
+          params &&
+          params[0]?.type === "Address" &&
+          params[1]?.type === "Sym"
+        ) {
           const contractId = decodeScAddress(params[0].value);
           const fnName = decodeScSymbol(params[1].value);
           if (contractId && fnName) {

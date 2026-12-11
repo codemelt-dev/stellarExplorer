@@ -4,6 +4,7 @@ import {
   describeTokenEvent,
   sorobanTokenMovements,
   txErrorFromCodes,
+  verifiedStellarAsset,
   type DecodedContractEvent,
   type DecodedValue,
 } from "./xdrDecode";
@@ -16,10 +17,26 @@ const OTHER = "CDMJRRH5MAJLB7T5SQAWQOOL7UJ3BABGTURSVKIE6AEDSXESDDJIBVCT";
 const ALICE = "GCIWHQ7DH2LA5BC7VWCJCYJNISJTU3RYTZJCD3P5EU7BRYS7CFDVVVWB";
 const BOB = "GBXOBDHNIVA4WOVIGDKBZQ6USVWIDFHEMPUPOARM5D2EHNQAN2IZMIHY";
 
-const sym = (text: string): DecodedValue => ({ kind: "scalar", text, hint: "string" });
-const addr = (text: string): DecodedValue => ({ kind: "scalar", text, hint: "address" });
-const num = (text: string): DecodedValue => ({ kind: "scalar", text, hint: "number" });
-const event = (contractId: string, topics: DecodedValue[], data: DecodedValue): DecodedContractEvent => ({
+const sym = (text: string): DecodedValue => ({
+  kind: "scalar",
+  text,
+  hint: "string",
+});
+const addr = (text: string): DecodedValue => ({
+  kind: "scalar",
+  text,
+  hint: "address",
+});
+const num = (text: string): DecodedValue => ({
+  kind: "scalar",
+  text,
+  hint: "number",
+});
+const event = (
+  contractId: string,
+  topics: DecodedValue[],
+  data: DecodedValue,
+): DecodedContractEvent => ({
   contractId,
   topics,
   data,
@@ -28,7 +45,11 @@ const event = (contractId: string, topics: DecodedValue[], data: DecodedValue): 
 describe("describeTokenEvent", () => {
   it("names the asset when its own contract emits the event", () => {
     const d = describeTokenEvent(
-      event(USDC_SAC, [sym("transfer"), addr(ALICE), addr(OTHER), sym(`USDC:${ISSUER}`)], num("205000000")),
+      event(
+        USDC_SAC,
+        [sym("transfer"), addr(ALICE), addr(OTHER), sym(`USDC:${ISSUER}`)],
+        num("205000000"),
+      ),
       Networks.PUBLIC,
     );
     expect(d).toEqual({
@@ -43,7 +64,11 @@ describe("describeTokenEvent", () => {
 
   it("native XLM", () => {
     const d = describeTokenEvent(
-      event(XLM_SAC, [sym("transfer"), addr(ALICE), addr(BOB), sym("native")], num("10000000")),
+      event(
+        XLM_SAC,
+        [sym("transfer"), addr(ALICE), addr(BOB), sym("native")],
+        num("10000000"),
+      ),
       Networks.PUBLIC,
     );
     expect(d?.asset).toEqual({ code: "XLM" });
@@ -51,15 +76,27 @@ describe("describeTokenEvent", () => {
 
   it("mint: recipient is the last address, asset after it", () => {
     const d = describeTokenEvent(
-      event(USDC_SAC, [sym("mint"), addr(BOB), sym(`USDC:${ISSUER}`)], num("7398321")),
+      event(
+        USDC_SAC,
+        [sym("mint"), addr(BOB), sym(`USDC:${ISSUER}`)],
+        num("7398321"),
+      ),
       Networks.PUBLIC,
     );
-    expect(d).toMatchObject({ kind: "mint", to: BOB, asset: { code: "USDC", issuer: ISSUER } });
+    expect(d).toMatchObject({
+      kind: "mint",
+      to: BOB,
+      asset: { code: "USDC", issuer: ISSUER },
+    });
   });
 
   it("ignores an asset name emitted by some other contract", () => {
     const d = describeTokenEvent(
-      event(OTHER, [sym("transfer"), addr(ALICE), addr(BOB), sym(`USDC:${ISSUER}`)], num("205000000")),
+      event(
+        OTHER,
+        [sym("transfer"), addr(ALICE), addr(BOB), sym(`USDC:${ISSUER}`)],
+        num("205000000"),
+      ),
       Networks.PUBLIC,
     );
     expect(d?.kind).toBe("transfer");
@@ -68,7 +105,11 @@ describe("describeTokenEvent", () => {
 
   it("the same contract id means nothing on another network", () => {
     const d = describeTokenEvent(
-      event(USDC_SAC, [sym("transfer"), addr(ALICE), addr(BOB), sym(`USDC:${ISSUER}`)], num("1")),
+      event(
+        USDC_SAC,
+        [sym("transfer"), addr(ALICE), addr(BOB), sym(`USDC:${ISSUER}`)],
+        num("1"),
+      ),
       Networks.TESTNET,
     );
     expect(d?.asset).toBeUndefined();
@@ -76,10 +117,17 @@ describe("describeTokenEvent", () => {
 
   it("custom token: no asset, amount stays in base units", () => {
     const d = describeTokenEvent(
-      event(OTHER, [sym("transfer"), addr(OTHER), addr(ALICE)], num("19965856552273268787")),
+      event(
+        OTHER,
+        [sym("transfer"), addr(OTHER), addr(ALICE)],
+        num("19965856552273268787"),
+      ),
       Networks.PUBLIC,
     );
-    expect(d).toMatchObject({ kind: "transfer", amount: "19965856552273268787" });
+    expect(d).toMatchObject({
+      kind: "transfer",
+      amount: "19965856552273268787",
+    });
     expect(d?.asset).toBeUndefined();
   });
 
@@ -88,7 +136,13 @@ describe("describeTokenEvent", () => {
       event(
         USDC_SAC,
         [sym("transfer"), addr(ALICE), addr(BOB), sym(`USDC:${ISSUER}`)],
-        { kind: "map", entries: [{ key: "amount", value: num("500") }, { key: "to_muxed_id", value: num("42") }] },
+        {
+          kind: "map",
+          entries: [
+            { key: "amount", value: num("500") },
+            { key: "to_muxed_id", value: num("42") },
+          ],
+        },
       ),
       Networks.PUBLIC,
     );
@@ -97,10 +151,16 @@ describe("describeTokenEvent", () => {
 
   it("anything else is not a token event", () => {
     expect(
-      describeTokenEvent(event(OTHER, [sym("swap")], { kind: "map", entries: [] }), Networks.PUBLIC),
+      describeTokenEvent(
+        event(OTHER, [sym("swap")], { kind: "map", entries: [] }),
+        Networks.PUBLIC,
+      ),
     ).toBeNull();
     expect(
-      describeTokenEvent(event(OTHER, [sym("transfer"), addr(ALICE)], num("1")), Networks.PUBLIC),
+      describeTokenEvent(
+        event(OTHER, [sym("transfer"), addr(ALICE)], num("1")),
+        Networks.PUBLIC,
+      ),
     ).toBeNull();
   });
 });
@@ -108,7 +168,13 @@ describe("describeTokenEvent", () => {
 describe("sorobanTokenMovements", () => {
   it("a transfer moves out of one account and into the other, asset kept", () => {
     const moves = sorobanTokenMovements(
-      [event(USDC_SAC, [sym("transfer"), addr(ALICE), addr(BOB), sym(`USDC:${ISSUER}`)], num("70"))],
+      [
+        event(
+          USDC_SAC,
+          [sym("transfer"), addr(ALICE), addr(BOB), sym(`USDC:${ISSUER}`)],
+          num("70"),
+        ),
+      ],
       Networks.PUBLIC,
     );
     expect(moves.map((m) => [m.account, m.direction, m.asset?.code])).toEqual([
@@ -120,7 +186,12 @@ describe("sorobanTokenMovements", () => {
 
 describe("txErrorFromCodes", () => {
   it("reads like decodeTxError: failing operations named, successful ones left out", () => {
-    expect(txErrorFromCodes(-1, ["payment_success", "path_payment_strict_receive_over_sendmax"])).toEqual({
+    expect(
+      txErrorFromCodes(-1, [
+        "payment_success",
+        "path_payment_strict_receive_over_sendmax",
+      ]),
+    ).toEqual({
       transactionCode: "transaction failed",
       operationCodes: ["path payment strict receive over sendmax"],
     });
@@ -134,6 +205,133 @@ describe("txErrorFromCodes", () => {
   });
 
   it("keeps an unknown code readable", () => {
-    expect(txErrorFromCodes(-99, []).transactionCode).toBe("transaction result -99");
+    expect(txErrorFromCodes(-99, []).transactionCode).toBe(
+      "transaction result -99",
+    );
+  });
+});
+
+describe("token event edge cases", () => {
+  it.each([
+    {
+      kind: "mint",
+      topics: [sym("mint"), addr(ALICE), addr(BOB)],
+      expected: { to: BOB },
+      direction: "in",
+    },
+    {
+      kind: "burn",
+      topics: [sym("burn"), addr(BOB)],
+      expected: { from: BOB },
+      direction: "out",
+    },
+    {
+      kind: "clawback",
+      topics: [sym("clawback"), addr(ALICE), addr(BOB)],
+      expected: { from: BOB },
+      direction: "out",
+    },
+  ])(
+    "$kind preserves the affected account and raw amount",
+    ({ kind, topics, expected, direction }) => {
+      const input = event(OTHER, topics, num("9007199254740993"));
+      expect(describeTokenEvent(input, Networks.PUBLIC)).toEqual({
+        kind,
+        token: OTHER,
+        ...expected,
+        amount: "9007199254740993",
+        asset: undefined,
+      });
+      expect(sorobanTokenMovements([input], Networks.PUBLIC)).toEqual([
+        {
+          account: BOB,
+          direction,
+          amount: "9007199254740993",
+          token: OTHER,
+          asset: undefined,
+          kind,
+        },
+      ]);
+    },
+  );
+
+  it.each(["mint", "burn", "clawback"])(
+    "rejects %s events without an affected address",
+    (kind) => {
+      expect(
+        describeTokenEvent(
+          event(OTHER, [sym(kind)], num("10")),
+          Networks.PUBLIC,
+        ),
+      ).toBeNull();
+    },
+  );
+
+  it.each([
+    {
+      ...event(OTHER, [sym("transfer"), addr(ALICE), addr(BOB)], num("1")),
+      contractId: null,
+    },
+    event(OTHER, [], num("1")),
+    event(OTHER, [sym("swap")], num("1")),
+    event(OTHER, [sym("transfer"), addr(ALICE), addr(BOB)], num("1.5")),
+    event(OTHER, [sym("transfer"), addr(ALICE), addr(BOB)], {
+      kind: "list",
+      items: [],
+    }),
+    event(OTHER, [sym("transfer"), addr(ALICE), addr(BOB)], {
+      kind: "map",
+      entries: [],
+    }),
+    event(OTHER, [sym("transfer"), addr(ALICE), addr(BOB)], {
+      kind: "map",
+      entries: [{ key: "amount", value: { kind: "raw", text: "?" } }],
+    }),
+  ])("rejects incomplete or non-integer token events: %j", (input) => {
+    expect(describeTokenEvent(input, Networks.PUBLIC)).toBeNull();
+    expect(sorobanTokenMovements([input], Networks.PUBLIC)).toEqual([]);
+  });
+
+  it("keeps both sides of a self-transfer", () => {
+    expect(
+      sorobanTokenMovements(
+        [event(OTHER, [sym("transfer"), addr(ALICE), addr(ALICE)], num("0"))],
+        Networks.PUBLIC,
+      ).map(({ account, direction, amount }) => ({
+        account,
+        direction,
+        amount,
+      })),
+    ).toEqual([
+      { account: ALICE, direction: "out", amount: "0" },
+      { account: ALICE, direction: "in", amount: "0" },
+    ]);
+  });
+});
+
+describe("verifiedStellarAsset", () => {
+  it.each([
+    "",
+    "USDC",
+    ":",
+    "USDC:not-an-issuer",
+    `USDC:${ISSUER}:extra`,
+    `TOOLONGASSETCODE:${ISSUER}`,
+  ])("rejects malformed asset names: %s", (name) => {
+    expect(
+      verifiedStellarAsset(name, USDC_SAC, Networks.PUBLIC),
+    ).toBeUndefined();
+  });
+
+  it("only recognizes native XLM on its own network and contract", () => {
+    expect(verifiedStellarAsset("native", XLM_SAC, Networks.PUBLIC)).toEqual({
+      code: "XLM",
+    });
+    expect(
+      verifiedStellarAsset("native", OTHER, Networks.PUBLIC),
+    ).toBeUndefined();
+    expect(
+      verifiedStellarAsset("native", XLM_SAC, Networks.TESTNET),
+    ).toBeUndefined();
   });
 });
