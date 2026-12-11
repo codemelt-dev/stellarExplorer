@@ -6,8 +6,6 @@ import { apiGet, chQuery } from "./client";
 import {
   fromScJson,
   instanceSummary,
-  specFunctions,
-  type ContractFunction,
   type ContractSummary,
 } from "../contractDecode";
 import type {
@@ -76,14 +74,12 @@ export const indexedContractWasm = cache(
   },
 );
 
-/** Function signatures parsed from the stored Wasm. Null for asset contracts, missing code or code without a spec. */
-export async function indexedContractInterface(
-  contractId: string,
-): Promise<ContractFunction[] | null> {
+/** The spec inside the stored Wasm. Null for asset contracts, missing code or code without a spec. */
+export async function indexedContractSpec(contractId: string): Promise<contract.Spec | null> {
   const code = await indexedContractWasm(contractId);
   if (!code) return null;
   try {
-    return specFunctions(contract.Spec.fromWasm(code.wasm));
+    return contract.Spec.fromWasm(code.wasm);
   } catch {
     // the code is there but carries no spec section: no interface to show
     return null;

@@ -103,7 +103,8 @@ export function tokenMetadata(summary: ContractSummary): TokenInfo | undefined {
   return { symbol, decimals, name: clean(field("name") ?? "", 40) || null };
 }
 
-function scSpecTypeName(type: xdr.ScSpecTypeDef): string {
+/** A spec type the way the interface shows it: I128, Vec<Address>, a contract's own type by name. */
+export function scSpecTypeName(type: xdr.ScSpecTypeDef): string {
   const name = type.switch().name.replace(/^scSpecType/, "");
   try {
     switch (type.switch().name) {

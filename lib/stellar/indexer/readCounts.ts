@@ -35,6 +35,16 @@ export function countRead(read: ReadKind, outcome: ReadOutcome): void {
   counts.set(key(read, outcome), (counts.get(key(read, outcome)) ?? 0) + 1);
 }
 
+const SIMULATIONS = ["answered", "rejected", "failed"] as const;
+
+/** How a contract query sent to the RPC ended: an answer, the contract's refusal, or no reply. */
+export type SimulationOutcome = (typeof SIMULATIONS)[number];
+
+// the only traffic the RPC carries, counted apart from the indexer's reads
+export function countSimulation(outcome: SimulationOutcome): void {
+  counts.set(`simulation|${outcome}`, (counts.get(`simulation|${outcome}`) ?? 0) + 1);
+}
+
 /** Every read since the server started, in Prometheus's text format. */
 export function readCountsText(): string {
   const lines = [
@@ -47,6 +57,15 @@ export function readCountsText(): string {
         `astrolabe_indexer_reads_total{read="${read}",outcome="${outcome}"} ${counts.get(key(read, outcome)) ?? 0}`,
       );
     }
+  }
+  lines.push(
+    "# HELP astrolabe_rpc_simulations_total Contract queries simulated through the RPC since the server started, by how they ended.",
+    "# TYPE astrolabe_rpc_simulations_total counter",
+  );
+  for (const outcome of SIMULATIONS) {
+    lines.push(
+      `astrolabe_rpc_simulations_total{outcome="${outcome}"} ${counts.get(`simulation|${outcome}`) ?? 0}`,
+    );
   }
   return lines.join("\n") + "\n";
 }

@@ -142,6 +142,7 @@ Open http://localhost:3000. It opens on mainnet and runs with no settings, on pu
 | `NEXT_PUBLIC_RPC_URL` | `https://soroban-testnet.stellar.org` | testnet Stellar RPC |
 | `NEXT_PUBLIC_NETWORK_PASSPHRASE` | testnet | testnet network passphrase |
 | `NEXT_PUBLIC_MAINNET_RPC_URL` | unset | mainnet RPC provider, the Soroban fallback (SDF runs no public one) |
+| `MAINNET_SIMULATION_RPC_URL` | unset | mainnet RPC used only to simulate contract queries, server only. Without it the contract page lists functions but has no query forms |
 | `INDEXER_CLICKHOUSE_URL` | unset | the indexer's SQL endpoint, server only |
 | `INDEXER_API_URL` | unset | the indexer's REST API, server only |
 | `INDEXER_USER`, `INDEXER_PASSWORD` | unset | the indexer login, server only |

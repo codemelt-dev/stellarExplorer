@@ -20,6 +20,8 @@ import {
 } from "./contractDecode";
 import { indexerActive, indexerRead, withIndexer } from "./indexer/client";
 import { fromAssetKey, type AssetIdentity } from "./assetId";
+import type { QuerySpec } from "./contractQuery";
+import { querySpec } from "./contractQueryCodec";
 import {
   indexedActiveContracts,
   indexedContractCalls,
@@ -27,7 +29,7 @@ import {
   indexedContractEvents,
   indexedContracts,
   indexedContractsById,
-  indexedContractInterface,
+  indexedContractSpec,
   indexedContractStorage,
   indexedContractSummary,
   indexedContractWasm,
@@ -274,13 +276,10 @@ export const getContractCreation = cache(
     }),
 );
 
-// parsing a spec means RPC round-trips, so completed lookups stick around a while
-const ifaceCache = new Map<
-  string,
-  { expires: number; value: ContractFunction[] | null }
->();
+// reading a spec means downloading the contract's code, so completed lookups stick around a while
+const specCache = new Map<string, { expires: number; value: contract.Spec | null }>();
 
-async function rpcContractInterface(contractId: string): Promise<ContractFunction[] | null> {
+async function rpcContractSpec(contractId: string): Promise<contract.Spec | null> {
   const network = await activeNetwork();
   if (!network.rpcUrl) return null;
   try {
@@ -289,7 +288,7 @@ async function rpcContractInterface(contractId: string): Promise<ContractFunctio
       rpcUrl: network.rpcUrl,
       networkPassphrase: network.passphrase,
     });
-    return specFunctions(client.spec);
+    return client.spec;
   } catch {
     // SAC contracts and unretrievable wasm end up here - the page shows
     // a graceful fallback
@@ -297,24 +296,44 @@ async function rpcContractInterface(contractId: string): Promise<ContractFunctio
   }
 }
 
+/** The spec a contract carries in its WASM (contract meta). Null when it has none. */
+const getContractSpec = cache(async (contractId: string): Promise<contract.Spec | null> => {
+  if (!StrKey.isValidContract(contractId)) return null;
+  const cacheKey = `${(await activeNetwork()).id}:${contractId}`;
+  const cached = specCache.get(cacheKey);
+  if (cached && cached.expires > Date.now()) return cached.value;
+  const value = await withIndexer(
+    `contract ${contractId} interface`,
+    () => indexedContractSpec(contractId),
+    () => rpcContractSpec(contractId),
+    { read: "contract interface" },
+  );
+  // misses are cached too, retrying every view is wasteful
+  specCache.set(cacheKey, { expires: Date.now() + 600_000, value });
+  return value;
+});
+
 /** Function signatures parsed from the contract's WASM spec (contract meta). */
 export const getContractInterface = cache(
   async (contractId: string): Promise<ContractFunction[] | null> => {
-    if (!StrKey.isValidContract(contractId)) return null;
-    const cacheKey = `${(await activeNetwork()).id}:${contractId}`;
-    const cached = ifaceCache.get(cacheKey);
-    if (cached && cached.expires > Date.now()) return cached.value;
-    const value = await withIndexer(
-      `contract ${contractId} interface`,
-      () => indexedContractInterface(contractId),
-      () => rpcContractInterface(contractId),
-      { read: "contract interface" },
-    );
-    // misses are cached too, retrying every view is wasteful
-    ifaceCache.set(cacheKey, { expires: Date.now() + 600_000, value });
-    return value;
+    const spec = await getContractSpec(contractId);
+    try {
+      return spec && specFunctions(spec);
+    } catch {
+      return null;
+    }
   },
 );
+
+/** The same functions with their inputs typed for a query form, and the contract's own types. */
+export const getContractQuerySpec = cache(async (contractId: string): Promise<QuerySpec | null> => {
+  const spec = await getContractSpec(contractId);
+  try {
+    return spec && querySpec(spec);
+  } catch {
+    return null;
+  }
+});
 
 export interface ContractEventItem {
   txHash: string;

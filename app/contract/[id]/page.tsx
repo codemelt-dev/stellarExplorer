@@ -11,6 +11,8 @@ import { CopyButton } from "@/components/stellar/CopyButton";
 import { ScValView } from "@/components/stellar/ScValView";
 import { EventList } from "@/components/contract/EventList";
 import { CallList } from "@/components/contract/CallList";
+import { FunctionSignature } from "@/components/contract/FunctionSignature";
+import { QueryForms } from "@/components/contract/QueryForms";
 import { Time } from "@/components/stellar/Time";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -22,11 +24,12 @@ import {
   getContractCalls,
   getContractCreation,
   getContractEvents,
-  getContractInterface,
+  getContractQuerySpec,
   getContractStorage,
   getContractSummary,
 } from "@/lib/stellar/contracts";
 import { contractAsset, tokenMetadata } from "@/lib/stellar/contractDecode";
+import { contractQueriesAvailable } from "@/lib/stellar/contractSimulate";
 import { getToken, getTopHolders } from "@/lib/stellar/assets";
 import { assetHref } from "@/lib/stellar/assetId";
 import { unitsToDecimal } from "@/lib/stellar/amount";
@@ -61,7 +64,7 @@ export default async function ContractPage({
   try {
     [summary, iface, events, calls, creation, storage, token] = await Promise.all([
       getContractSummary(id),
-      getContractInterface(id),
+      getContractQuerySpec(id),
       getContractEvents(id),
       getContractCalls(id),
       getContractCreation(id),
@@ -89,6 +92,8 @@ export default async function ContractPage({
   }
 
   const isSac = summary.executable.kind === "stellarAsset";
+  // query forms need a node to run the contract's code
+  const canQuery = await contractQueriesAvailable();
   // which asset this is, when the contract is a Stellar asset's own
   const asset = contractAsset(summary, network.passphrase);
   // any other token: the symbol and decimals it reports about itself
@@ -321,7 +326,7 @@ export default async function ContractPage({
 
         <TabsContent value="interface" className="mt-4">
           <Card className="gap-1 p-5">
-            {iface === null || iface.length === 0 ? (
+            {iface === null || iface.functions.length === 0 ? (
               <EmptyState
                 icon={FileCode2}
                 message={
@@ -330,25 +335,13 @@ export default async function ContractPage({
                     : "Couldn't parse an interface from this contract's WASM."
                 }
               />
+            ) : canQuery ? (
+              <QueryForms contractId={id} spec={iface} />
             ) : (
-              iface.map((fn, i) => (
+              iface.functions.map((fn, i) => (
                 <div key={fn.name}>
                   {i > 0 && <Separator className="my-2.5" />}
-                  <code className="block font-mono text-sm leading-6">
-                    <span className="text-contract">{fn.name}</span>
-                    <span className="text-dim">(</span>
-                    {fn.inputs.map((input, j) => (
-                      <span key={input.name}>
-                        {j > 0 && <span className="text-dim">, </span>}
-                        {input.name}
-                        <span className="text-dim">: {input.type}</span>
-                      </span>
-                    ))}
-                    <span className="text-dim">)</span>
-                    {fn.outputs.length > 0 && (
-                      <span className="text-dim"> → {fn.outputs.join(", ")}</span>
-                    )}
-                  </code>
+                  <FunctionSignature fn={fn} />
                 </div>
               ))
             )}

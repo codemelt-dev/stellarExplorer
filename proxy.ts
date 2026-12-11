@@ -41,6 +41,6 @@ export const config = {
         { type: "header", key: "purpose", value: "prefetch" },
       ],
     },
-    "/api/(accounts|assets|contracts|tx)/:path*",
+    "/api/(accounts|assets|contract|contracts|tx)/:path*",
   ],
 };
