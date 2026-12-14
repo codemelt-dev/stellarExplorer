@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { UserRound } from "lucide-react";
 import { HeaderSearch } from "./HeaderSearch";
 import { WalletButton } from "./WalletButton";
 import { MainNav } from "./MainNav";
+import { iconButton } from "./iconButton";
 
 export function Header() {
   return (
@@ -26,6 +28,9 @@ export function Header() {
         <span className="ml-auto flex min-w-0 items-center gap-2.5">
           <HeaderSearch className="hidden w-64 sm:block xl:w-80" />
           <WalletButton />
+          <Link href="/me" className={iconButton} aria-label="Your account" title="Your account">
+            <UserRound className="size-4" aria-hidden="true" />
+          </Link>
         </span>
 
         <MainNav className="order-last -mx-2.5 w-full overflow-x-auto lg:hidden" />
